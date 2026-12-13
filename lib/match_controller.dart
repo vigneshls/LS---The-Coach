@@ -14,6 +14,13 @@ class MatchController extends ChangeNotifier {
   final AiCoach ai = const AiCoach();
   List<BallEvent> lastOver = [];
 
+  /// [lastOver] goes on from a ball whose review you just decided, so its delivery is not shown again.
+  bool resumed = false;
+
+  /// Balls of an over that stopped for your review decision, for the log once the over ends.
+  List<BallEvent> _overSoFar = [];
+  int _overInnings = 0;
+
   /// Lines to show as the last over starts on the ground: a new bowler, a field change.
   List<String> notices = [];
   final Map<int, List<String>> _overBowlers = {};
@@ -49,7 +56,8 @@ class MatchController extends ChangeNotifier {
     this.theirXi,
     BallModel model, {
     required this.seed,
-  }) : match = Match(format, you, yourXi, opponent, theirXi, model, seed: seed, manual: {you}) {
+    bool drs = true,
+  }) : match = Match(format, you, yourXi, opponent, theirXi, model, seed: seed, manual: {you}, drs: drs) {
     if (match.lostOvers > 0) log.add('Rain and bad light will cost ${match.lostOvers} overs in this Test.');
     _prepareCalls();
   }
@@ -73,6 +81,12 @@ class MatchController extends ChangeNotifier {
 
   /// You lead after two Test innings and must say whether the other side follows on.
   bool get followOnDecision => match.pendingFollowOn;
+
+  /// An umpire's decision you can review now, mid-over.
+  Review? get reviewDecision => match.pendingReview;
+
+  /// Reviews your side has left in this innings.
+  int get yourReviewsLeft => match.reviewsLeft(inn, you);
 
   bool get canDeclare => isTest && youBat && !finished && !followOnDecision && inn.number < 4 && inn.legalBalls > 0;
 
@@ -142,7 +156,7 @@ class MatchController extends ChangeNotifier {
 
   /// Plays the next over with your call for your side and the computer's call for theirs.
   String? playNextOver() {
-    if (finished || followOnDecision) return null;
+    if (finished || followOnDecision || reviewDecision != null) return null;
     final before = inn.number;
     final snapshot = (inn.number, inn.runs, inn.wickets, inn.legalBalls);
     shownField = youBat ? ai.chooseField(match, inn) : field;
@@ -160,13 +174,48 @@ class MatchController extends ChangeNotifier {
     actions.add(action);
     notices = _noticesFor(innNo, bowledIds, prevField);
     beforeOver = snapshot;
+    resumed = false;
     shownBalls.value = 0;
-    _logOver(match.innings[before - 1], lastOver);
+    _overSoFar = List.of(lastOver);
+    _overInnings = before;
+    if (reviewDecision != null) {
+      notifyListeners();
+      return null;
+    }
+    _endOver(before);
+    return null;
+  }
+
+  /// Your answer to [reviewDecision]: the third umpire decides, then the over goes on.
+  void decideReview(bool review) {
+    final r = reviewDecision;
+    if (r == null) return;
+    final before = _overInnings;
+    final played = match.innings[before - 1];
+    // the score before the review: the ball is already counted, its wicket is not
+    beforeOver = (played.number, played.runs, played.wickets, played.legalBalls);
+    final reviewed = _overSoFar.last;
+    final rest = _apply({'k': 'rv', 'y': review});
+    actions.add({'k': 'rv', 'y': review});
+    lastOver = [reviewed, ...rest];
+    _overSoFar = [..._overSoFar, ...rest];
+    notices = [];
+    resumed = true;
+    shownBalls.value = 0;
+    if (reviewDecision != null) {
+      notifyListeners();
+      return;
+    }
+    _endOver(before);
+  }
+
+  void _endOver(int before) {
+    _logOver(match.innings[before - 1], _overSoFar);
+    _overSoFar = [];
     _logBreak(before);
     _prepareCalls();
     notifyListeners();
     onProgress?.call();
-    return null;
   }
 
   List<String> _noticesFor(int innNo, Set<String> bowledIds, FieldPreset? prevField) {
@@ -193,7 +242,7 @@ class MatchController extends ChangeNotifier {
 
   /// Lets the computer coach make your calls until the innings (or match) ends.
   void simulateInnings() {
-    if (finished || followOnDecision) return;
+    if (finished || followOnDecision || reviewDecision != null) return;
     final n = inn.number;
     while (!finished && !followOnDecision && inn.number == n) {
       lastOver = _apply(const {'k': 'ai'});
@@ -242,7 +291,9 @@ class MatchController extends ChangeNotifier {
         final p = match.teams[inn.bowling]!.firstWhere((p) => p.id == a['b']);
         return match.playOver(call: BowlingCall(p, FieldPreset.values[a['f'] as int]));
       case 'ai':
-        return match.playOver();
+        return match.playOver(autoReview: true);
+      case 'rv':
+        return match.resolveReview(a['y'] as bool);
       case 'd':
         match.declare();
         return const [];
@@ -261,6 +312,7 @@ class MatchController extends ChangeNotifier {
     'xi': [for (final p in yourXi) p.id],
     'their': [for (final p in theirXi) p.id],
     'calls': actions,
+    if (match.drs) 'drs': true,
   };
 
   /// Rebuilds a saved match by replaying its calls. [squads] finds players by id.
@@ -275,15 +327,21 @@ class MatchController extends ChangeNotifier {
       [for (final id in j['their'] as List) find(opp, id as String)],
       model,
       seed: j['seed'] as int,
+      drs: j['drs'] == true,
     );
     for (final a in (j['calls'] as List).cast<Map<String, dynamic>>()) {
-      final before = c.inn.number;
+      final before = a['k'] == 'rv' ? c._overInnings : c.inn.number;
       final over = c._apply(a);
       c.actions.add(a);
-      if (over.isNotEmpty) c._logOver(c.match.innings[before - 1], over);
+      c._overSoFar = [...(a['k'] == 'rv' ? c._overSoFar : const <BallEvent>[]), ...over];
+      c._overInnings = before;
+      if (c.reviewDecision != null) continue;
+      if (c._overSoFar.isNotEmpty) c._logOver(c.match.innings[before - 1], c._overSoFar);
+      c._overSoFar = [];
       c._logBreak(before);
     }
-    c.lastOver = [];
+    // a save made while you were deciding a review shows that ball again
+    c.lastOver = c.reviewDecision != null ? [c._overSoFar.last] : [];
     c._prepareCalls();
     return c;
   }
@@ -308,10 +366,10 @@ class MatchController extends ChangeNotifier {
     final b = beforeOver;
     if (b == null || b.$1 != inn.number || shownBalls.value >= lastOver.length) return null;
     var (runs, wkts, balls) = (b.$2, b.$3, b.$4);
-    for (final e in lastOver.take(shownBalls.value)) {
+    for (final (k, e) in lastOver.take(shownBalls.value).indexed) {
       runs += e.total;
       if (e.wicket.isNotEmpty) wkts++;
-      if (e.legal) balls++;
+      if (e.legal && !(resumed && k == 0)) balls++;
     }
     return (runs, wkts, balls);
   }

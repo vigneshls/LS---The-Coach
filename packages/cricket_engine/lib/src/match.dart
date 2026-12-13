@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'ai.dart';
 import 'ball_model.dart';
 import 'data.dart';
+import 'drs.dart';
 
 /// The fielding side's call for one over.
 class BowlingCall {
@@ -35,6 +36,9 @@ class BallEvent {
   String playerOut = '';
   final bool freeHit;
   String text = '';
+
+  /// Set when there was an appeal for lbw or caught behind in a match played with DRS.
+  Review? review;
   BallEvent(this.innings, this.over, this.ball, this.bowler, this.batter, this.freeHit);
   int get total => runsBatter + extras;
   bool get legal => extraType != 'wide' && extraType != 'noball';
@@ -57,6 +61,9 @@ class Innings {
 
   /// Bowler id of each over in order.
   final List<String> overBowlers = [];
+
+  /// Unsuccessful reviews used so far by each team in this innings.
+  final Map<String, int> reviewsLost = {};
   Innings(this.number, this.batting, this.bowling, this.order, this.target);
 
   int get oversDone => legalBalls ~/ 6;
@@ -92,8 +99,21 @@ class Match {
   /// True while the side that leads after two Test innings must say whether to enforce the follow-on.
   bool pendingFollowOn = false;
 
+  /// Umpires make mistakes and sides can review them (see [Review]). Off for matches the computer
+  /// simulates, so their results stay as before.
+  final bool drs;
+
+  _OverState? _ov;
+  _Pending? _pending;
+
+  /// An umpire's decision the human coach may review, mid-over. Answer with [resolveReview].
+  Review? get pendingReview => _pending?.ev.review;
+
+  /// Reviews a team has left in an innings.
+  int reviewsLeft(Innings inn, String team) => (rules.isTest ? 3 : 2) - (inn.reviewsLost[team] ?? 0);
+
   Match(String format, this.teamA, List<Player> xiA, this.teamB, List<Player> xiB, this.model,
-      {int seed = 0, Coach? coachA, Coach? coachB, Set<String>? manual})
+      {int seed = 0, Coach? coachA, Coach? coachB, Set<String>? manual, this.drs = false})
       : rules = formats[format]!,
         teams = {teamA: xiA, teamB: xiB},
         coaches = {teamA: coachA ?? const AiCoach(), teamB: coachB ?? const AiCoach()},
@@ -190,30 +210,50 @@ class Match {
 
   /// Plays the next over with the coaches' calls, or with [call] / [aggression] when given
   /// (the human coach's choices). Returns the events of the over.
-  List<BallEvent> playOver({BowlingCall? call, int? aggression}) {
+  ///
+  /// With [drs], the over stops early when an umpire's decision goes against a [manual] side that
+  /// has reviews left: [pendingReview] is set and [resolveReview] plays the rest of the over.
+  /// [autoReview] lets the computer coach make that choice instead.
+  List<BallEvent> playOver({BowlingCall? call, int? aggression, bool autoReview = false}) {
     if (finished) throw StateError('match is over');
     if (pendingFollowOn) throw StateError('decide the follow-on first');
+    if (_pending != null) throw StateError('decide the review first');
     final inn = current;
     final c = call ?? coaches[inn.bowling]!.bowling(this, inn);
     final a = aggression ?? coaches[inn.batting]!.batting(this, inn);
     final err = checkCall(inn, c, a);
     if (err != null) throw ArgumentError(err);
-    final start = inn.events.length;
     final over = inn.oversDone;
-    final ph = rules.phaseOf(over);
-    var legal = 0;
-    while (legal < 6 && !inningsOver(inn)) {
-      final ev = _bowlBall(inn, c, a, ph, over, legal + 1);
+    _ov = _OverState(c, a, rules.phaseOf(over), over, autoReview);
+    return _runOver(inn.events.length);
+  }
+
+  /// The human coach's answer to [pendingReview]. Returns the rest of the over (not the reviewed ball).
+  List<BallEvent> resolveReview(bool review) {
+    final p = _pending;
+    if (p == null) throw StateError('no review to decide');
+    _pending = null;
+    _finalise(p.inn, p.ev, p.bowler, p.batter, review);
+    return _runOver(p.inn.events.indexOf(p.ev) + 1);
+  }
+
+  List<BallEvent> _runOver(int from) {
+    final s = _ov!;
+    final inn = current;
+    while (s.legal < 6 && !inningsOver(inn)) {
+      final ev = _bowlBall(inn, s.c, s.a, s.ph, s.over, s.legal + 1);
       inn.events.add(ev);
       if (ev.legal) {
-        legal++;
+        s.legal++;
         inn.legalBalls++;
       }
+      if (_pending != null) return inn.events.sublist(from);
     }
-    inn.bowlerOvers[c.bowler.id] = (inn.bowlerOvers[c.bowler.id] ?? 0) + 1;
-    inn.lastBowler = c.bowler.id;
-    inn.overBowlers.add(c.bowler.id);
-    if (legal == 6) {
+    _ov = null;
+    inn.bowlerOvers[s.c.bowler.id] = (inn.bowlerOvers[s.c.bowler.id] ?? 0) + 1;
+    inn.lastBowler = s.c.bowler.id;
+    inn.overBowlers.add(s.c.bowler.id);
+    if (s.legal == 6) {
       final t = inn.striker;
       inn.striker = inn.nonStriker;
       inn.nonStriker = t;
@@ -223,7 +263,7 @@ class Match {
       inn.declared = true;
     }
     _advance();
-    return inn.events.sublist(start);
+    return inn.events.sublist(from);
   }
 
   void _advance() {
@@ -304,7 +344,7 @@ class Match {
   Match playAll() {
     while (!finished) {
       if (pendingFollowOn) decideFollowOn(coaches[batFirst]!.enforceFollowOn(this, firstInningsLead));
-      playOver();
+      playOver(autoReview: true);
     }
     return this;
   }
@@ -336,7 +376,12 @@ class Match {
     }
     if (outcome == _wicket) {
       const kinds = ['bowled', 'caught', 'caught', 'caught', 'lbw', 'stumped'];
-      ev.wicket = kinds[rng.nextInt(kinds.length)];
+      final kind = kinds[rng.nextInt(kinds.length)];
+      if (drs && !noBall && !freeHit && (kind == 'lbw' || (kind == 'caught' && rng.nextDouble() < 0.35))) {
+        _countBall(inn, batter);
+        return _appeal(inn, ev, kind == 'lbw' ? 'lbw' : 'caught behind', true, bowler, batter);
+      }
+      ev.wicket = kind;
       ev.playerOut = batter.name;
       inn.bowlerWkts[bowler.id] = (inn.bowlerWkts[bowler.id] ?? 0) + 1;
       _countBall(inn, batter);
@@ -365,9 +410,60 @@ class Match {
         inn.nonStriker = t;
       }
       ev.text = _describe(bowler, batter, ev);
+      if (drs && runs == 0 && !noBall && !freeHit && ev.extraType.isEmpty && rng.nextDouble() < 0.025) {
+        return _appeal(inn, ev, rng.nextDouble() < 0.7 ? 'lbw' : 'caught behind', false, bowler, batter);
+      }
     }
     if (freeHit) ev.text += ' (free hit)';
     return ev;
+  }
+
+  /// An appeal on a ball already counted as a dot: the umpire decides, then maybe a review.
+  BallEvent _appeal(Innings inn, BallEvent ev, String kind, bool trulyOut, Player bowler, Player batter) {
+    final u1 = rng.nextDouble(), u2 = rng.nextDouble(), u3 = rng.nextDouble(), u4 = rng.nextDouble();
+    final umpireOut = trulyOut ? u1 >= (kind == 'lbw' ? 0.12 : 0.10) : u1 < 0.25;
+    final wrong = umpireOut != trulyOut;
+    final r = Review(
+      kind,
+      trulyOut,
+      umpireOut,
+      kind == 'lbw' && u2 < 0.25,
+      wrong ? u3 < 0.7 : u3 < 0.2,
+      u4,
+      inn.batting,
+      inn.bowling,
+    );
+    ev.review = r;
+    final canReview = reviewsLeft(inn, r.challenger) > 0;
+    if (canReview && manual.contains(r.challenger) && !(_ov?.auto ?? false)) {
+      ev.text = '${bowler.name} to ${batter.name}, ${_call(r)}. Review?';
+      _pending = _Pending(inn, ev, bowler, batter);
+      return ev;
+    }
+    _finalise(inn, ev, bowler, batter, canReview && r.aiWouldReview);
+    return ev;
+  }
+
+  static String _call(Review r) => r.umpireOut ? 'given out ${r.kind}' : 'appeal for ${r.kind} turned down';
+
+  void _finalise(Innings inn, BallEvent ev, Player bowler, Player batter, bool review) {
+    final r = ev.review!;
+    if (review) r.reviewedBy = r.challenger;
+    if (r.reviewLost) inn.reviewsLost[r.challenger] = (inn.reviewsLost[r.challenger] ?? 0) + 1;
+    r.resolved = true;
+    final lead = '${bowler.name} to ${batter.name}, ';
+    if (r.finalOut) {
+      ev.wicket = r.kind == 'lbw' ? 'lbw' : 'caught';
+      ev.playerOut = batter.name;
+      inn.bowlerWkts[bowler.id] = (inn.bowlerWkts[bowler.id] ?? 0) + 1;
+      _dismiss(inn, inn.order.indexWhere((p) => p.id == batter.id));
+    }
+    if (!review) {
+      ev.text = r.finalOut ? '${lead}OUT, ${r.kind}!' : '${lead}appeal for ${r.kind}, not out.';
+      return;
+    }
+    final how = r.umpiresCall ? ", umpire's call" : (r.overturned ? ', decision overturned' : '');
+    ev.text = '$lead${_call(r)}. ${r.reviewedBy} review: ${r.finalOut ? 'OUT' : 'NOT OUT'}$how.';
   }
 
   static const _wicket = -1, _runOut = -2;
@@ -444,4 +540,21 @@ class Match {
     b.write(result);
     return b.toString();
   }
+}
+
+class _OverState {
+  final BowlingCall c;
+  final int a;
+  final String ph;
+  final int over;
+  final bool auto;
+  int legal = 0;
+  _OverState(this.c, this.a, this.ph, this.over, this.auto);
+}
+
+class _Pending {
+  final Innings inn;
+  final BallEvent ev;
+  final Player bowler, batter;
+  _Pending(this.inn, this.ev, this.bowler, this.batter);
 }

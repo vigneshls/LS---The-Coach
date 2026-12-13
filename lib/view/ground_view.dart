@@ -27,7 +27,11 @@ class GroundView extends StatefulWidget {
     this.redBall = false,
     this.broadcast = false,
     this.notices = const [],
+    this.resumed = false,
   });
+
+  /// The first ball's delivery was already shown before a review was decided: start it at its call.
+  final bool resumed;
 
   /// TV view from behind the bowler instead of the top-down view.
   final bool broadcast;
@@ -72,7 +76,9 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
     _plans = _plan(widget.events);
   }
 
-  List<BallPlan> _plan(List<BallEvent> events) => [for (final e in events) planBall(e, widget.field)];
+  List<BallPlan> _plan(List<BallEvent> events) => [
+    for (var k = 0; k < events.length; k++) planBall(events[k], widget.field, resumed: k == 0 && widget.resumed),
+  ];
 
   double get _seconds => overSeconds(_plans);
 
@@ -81,8 +87,7 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
     var done = 0;
     final starts = ballStarts(_plans);
     for (var k = 0; k < _plans.length; k++) {
-      final review = _plans[k].drs == null ? 0 : drsSeconds;
-      if (t >= starts[k] + labelStart + review || _over.value >= 1) done++;
+      if (t >= starts[k] + _plans[k].timeOf(labelStart) || _over.value >= 1) done++;
     }
     if (done != _reported) {
       _reported = done;
@@ -118,10 +123,10 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
     if (!_over.isAnimating || t < from || t - from > 0.5) return; // skipped ahead: stay quiet
     final starts = ballStarts(_plans);
     for (var k = 0; k < _plans.length; k++) {
-      final review = _plans[k].drs == null ? 0 : drsSeconds;
       for (final (at, cue) in _cues(_plans[k])) {
-        final when = starts[k] + at + (at >= labelStart ? review : 0);
-        if (when > from && when <= t) Sfx.instance.play(cue);
+        final local = _plans[k].timeOf(at);
+        final when = starts[k] + local;
+        if (local >= 0 && when > from && when <= t) Sfx.instance.play(cue);
       }
     }
   }
@@ -337,9 +342,9 @@ class NoticeStrip extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final l in lines)
+        for (final (i, l) in lines.indexed)
           Container(
-            key: const Key('notice'),
+            key: i == 0 ? const Key('notice') : Key('notice_$i'),
             margin: const EdgeInsets.only(bottom: 4),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(

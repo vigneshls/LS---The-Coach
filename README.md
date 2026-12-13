@@ -9,7 +9,8 @@ What's in it:
 - Series of 1 to 5 matches, and five tournaments with original names and your choice of opponents.
 - Auto-save after every over, Continue on the home screen, and 3 named save slots.
 - A TV view from behind the bowler (the camera follows big hits) and a top view, switchable during play.
-- On-screen fours, sixes, wickets, DRS review panels, bowler changes and field changes.
+- On-screen fours, sixes, wickets, bowler changes and field changes.
+- Full DRS: umpires can be wrong, you choose Review or Accept, 2 unsuccessful reviews per innings (3 in Tests), umpire's call keeps the review.
 - One thin control bar: your call, PLAY OVER, and a menu for sim, scorecard, log, declare and save.
 
 Layout:

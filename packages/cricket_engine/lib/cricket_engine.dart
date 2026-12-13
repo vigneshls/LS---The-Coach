@@ -5,4 +5,5 @@ export 'src/ai.dart';
 export 'src/ball_model.dart';
 export 'src/competition.dart';
 export 'src/data.dart';
+export 'src/drs.dart';
 export 'src/match.dart';

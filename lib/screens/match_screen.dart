@@ -70,6 +70,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   redBall: c.isTest,
                   broadcast: broadcast,
                   notices: c.notices,
+                  resumed: c.resumed,
                   onBallsShown: (n) => c.shownBalls.value = n,
                   idleText: c.finished
                       ? c.match.result
@@ -135,7 +136,9 @@ class _TopStrip extends StatelessWidget {
     child: Row(
       children: [
         _RoundIcon(key: const Key('back'), icon: Icons.arrow_back, onTap: onBack),
-        Expanded(child: _ScoreBar(c: c)),
+        Expanded(
+          child: ValueListenableBuilder<int>(valueListenable: c.shownBalls, builder: (_, _, _) => _ScoreBar(c: c)),
+        ),
         _RoundIcon(
           key: const Key('view_toggle'),
           icon: broadcast ? Icons.grid_view_rounded : Icons.videocam_rounded,
@@ -186,6 +189,53 @@ class _ThinBar extends StatelessWidget {
     final Widget row;
     if (c.finished) {
       row = _ResultBar(c: c, session: session);
+    } else if (c.reviewDecision != null) {
+      final r = c.reviewDecision!;
+      final left = c.yourReviewsLeft;
+      row = ValueListenableBuilder<int>(
+        valueListenable: c.shownBalls,
+        builder: (context, shown, _) {
+          if (shown < c.lastOver.length) {
+            return const SizedBox(
+              height: 44,
+              child: Center(
+                child: Text(
+                  'HOWZAT?',
+                  style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, letterSpacing: 2),
+                ),
+              ),
+            );
+          }
+          return Row(
+            key: const Key('review_prompt'),
+            children: [
+              Expanded(
+                flex: 6,
+                child: _BigButton(
+                  key: const Key('review_yes'),
+                  label: 'A) REVIEW ${r.umpireOut ? 'OUT' : 'NOT OUT'} ($left LEFT)',
+                  icon: Icons.tv,
+                  gold: true,
+                  height: 44,
+                  small: true,
+                  onTap: () => c.decideReview(true),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 4,
+                child: _BigButton(
+                  key: const Key('review_no'),
+                  label: 'B) ACCEPT',
+                  height: 44,
+                  small: true,
+                  onTap: () => c.decideReview(false),
+                ),
+              ),
+            ],
+          );
+        },
+      );
     } else if (c.followOnDecision) {
       row = Row(
         children: [

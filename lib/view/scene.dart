@@ -97,6 +97,10 @@ class BallPlan {
 
   /// A review shown on screen after the umpire's call, or null.
   final Drs? drs;
+
+  /// Seconds of the ball not shown: an over that goes on after you decided a review starts that
+  /// ball at its label, since the delivery was already shown.
+  final double skip;
   const BallPlan(
     this.shot,
     this.tx,
@@ -109,14 +113,21 @@ class BallPlan {
     this.wicket,
     this.legal, {
     this.drs,
+    this.skip = 0,
+    this.waitText,
   });
 
+  /// Commentary while the third umpire is still checking, so the line does not give the verdict away.
+  final String? waitText;
+
   /// Seconds this ball takes on screen, the review included.
-  double get seconds => ballSeconds + (drs == null ? 0 : drsSeconds);
+  double get seconds => ballSeconds - skip + (drs == null ? 0 : drsSeconds);
+
+  /// Seconds from the start of this ball on screen to [at] seconds into the delivery (negative when skipped).
+  double timeOf(double at) => at - skip + (drs != null && at >= labelStart ? drsSeconds : 0);
 }
 
-/// A DRS review: who asked, what ball tracking showed, and the final call. The engine has already
-/// decided the ball, so the review always ends with the engine's result.
+/// A DRS review as the big screen shows it: the on-field call, who reviewed, the checks, the verdict.
 class Drs {
   final String umpire, reviewer;
   final List<(String, String)> checks; // (what, result)
@@ -138,7 +149,7 @@ double overSeconds(List<BallPlan> plans) => plans.fold(0.0, (a, p) => a + p.seco
   for (var k = 0; k < plans.length; k++) {
     final p = plans[k];
     if (t < start + p.seconds) {
-      var local = t - start;
+      var local = t - start + p.skip;
       double? review;
       if (p.drs != null && local >= labelStart) {
         if (local < labelStart + drsSeconds) {
@@ -180,7 +191,8 @@ double _rnd(int seed, int k) {
   return (180 + dx * r / d, 180 + dy * r / d);
 }
 
-BallPlan planBall(BallEvent e, FieldPreset field) {
+/// [resumed]: this ball's delivery was already shown before you decided its review.
+BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false}) {
   final seed = e.innings * 1000 + e.over * 10 + e.ball;
   final a = _rnd(seed, 1) * 2 * math.pi;
   (double, double) fromStriker(double dist) =>
@@ -188,6 +200,9 @@ BallPlan planBall(BallEvent e, FieldPreset field) {
   (double, double) toBoundary(double r) => (180 + r * math.cos(a), 180 + r * math.sin(a));
   final spots = fieldSpots[field]!;
   final catcher = spots[(seed * 7) % spots.length];
+
+  final r = e.review;
+  if (r != null) return _appealPlan(e, r, seed, resumed);
 
   String chip;
   if (e.wicket.isNotEmpty) {
@@ -246,33 +261,46 @@ BallPlan planBall(BallEvent e, FieldPreset field) {
     e.total,
     e.wicket.isNotEmpty,
     e.legal,
-    drs: _review(e, seed),
+    
   );
 }
 
-/// Some lbw decisions and a few appeals for lbw on dot balls go to DRS. The engine's result
-/// stands: an lbw stays out, a dot ball stays not out.
-Drs? _review(BallEvent e, int seed) {
-  if (e.wicket == 'lbw' && _rnd(seed, 11) < 0.6) {
-    final hit = _rnd(seed, 12);
-    return Drs(
-      'OUT',
-      '${e.batter} reviews',
-      [('Pitching', 'IN LINE'), ('Impact', 'IN LINE'), ('Wickets', hit < 0.3 ? "UMPIRE'S CALL" : 'HITTING')],
-      hit < 0.3 ? "OUT · UMPIRE'S CALL" : 'OUT',
-      true,
-    );
+/// A ball with an appeal for lbw or caught behind: the umpire's call, then the review if there was one.
+/// While you are still deciding, the ball ends on the umpire's call.
+BallPlan _appealPlan(BallEvent e, Review r, int seed, bool resumed) {
+  final lbw = r.kind == 'lbw';
+  final out = r.resolved ? r.finalOut : r.umpireOut;
+  final Shot shot;
+  if (lbw) {
+    shot = Shot.lbw;
+  } else {
+    shot = out ? Shot.caught : Shot.dot;
   }
-  if (e.wicket.isEmpty && e.legal && e.total == 0 && e.extraType.isEmpty && _rnd(seed, 13) < 0.045) {
-    final why = _rnd(seed, 14);
-    final checks = why < 0.35
-        ? [('Pitching', 'OUTSIDE LEG')]
-        : why < 0.7
-        ? [('Pitching', 'IN LINE'), ('Impact', 'OUTSIDE OFF')]
-        : [('Pitching', 'IN LINE'), ('Impact', 'IN LINE'), ('Wickets', 'MISSING')];
-    return Drs('NOT OUT', 'Fielding side review', checks, 'NOT OUT · REVIEW LOST', false);
+  final (tx, ty) = lbw ? (186.0, 209.0) : (180.0 + 2 * _rnd(seed, 3), keeperY);
+  final String label;
+  if (!r.resolved) {
+    label = r.umpireOut ? 'GIVEN OUT · REVIEW?' : 'NOT OUT · REVIEW?';
+  } else if (out) {
+    label = lbw ? 'LBW!' : 'CAUGHT BEHIND!';
+  } else {
+    label = r.reviewed ? 'NOT OUT' : 'APPEAL · NOT OUT';
   }
-  return null;
+  final chip = !r.resolved ? '?' : (out ? 'W' : '•');
+  return BallPlan(
+    shot,
+    tx,
+    ty,
+    shot == Shot.caught ? 6 : 0,
+    chip,
+    label,
+    e.text,
+    e.total,
+    r.resolved && out,
+    e.legal,
+    drs: r.reviewed ? Drs(r.umpireText, '${r.reviewedBy} review', r.checks, r.verdict, r.finalOut) : null,
+    skip: resumed ? labelStart - 0.05 : 0,
+    waitText: r.reviewed ? '${e.text.split('. ').first}. ${r.reviewedBy} review: the third umpire is checking.' : null,
+  );
 }
 
 /// Seconds each ball takes on screen: run-up and delivery, the shot, then the label.
@@ -338,7 +366,7 @@ Frame frameAt(
   Kit bowling,
   String idleText,
 ) {
-  final (i, local, _) = ballAt(plans, t);
+  final (i, local, reviewing) = ballAt(plans, t);
   var done = 0;
   for (var k = 0; k < plans.length; k++) {
     if (k < i || (k == i && local >= labelStart)) done++;
@@ -370,7 +398,7 @@ Frame frameAt(
 
   if (i < plans.length) {
     final b = plans[i];
-    comm = b.text;
+    comm = reviewing != null && reviewing < 0.8 ? (b.waitText ?? b.text) : b.text;
     final hits = !(b.shot == Shot.wide || b.shot == Shot.bye || b.shot == Shot.bowled || b.shot == Shot.stumped);
     // the bat swings towards where the ball is hit: left of screen is negative x
     final dir = math.atan2(b.tx - strikerX, -(b.ty - strikerY)) * 180 / math.pi;

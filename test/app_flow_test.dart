@@ -47,7 +47,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(score(), before); // the scoreboard waits for the ball
-    await tester.pumpAndSettle();
+    await answerReviews(tester);
 
     await tester.tap(find.byKey(const Key('more')));
     await tester.pumpAndSettle();
@@ -183,11 +183,60 @@ void main() {
     expect(back.match!.inn.legalBalls, c.inn.legalBalls);
     expect(back.match!.match.innings.first.runs, c.match.innings.first.runs);
   });
+
+  test('reviews you call are saved and replayed, even mid-review', () {
+    var asked = 0, pausedSave = 0;
+    for (var seed = 1; seed < 40 && (asked < 3 || pausedSave == 0); seed++) {
+      final s = GameSession(data);
+      final xi = pickXi(data.squads('T20I').byNation['India']!, formats['T20I']!.wicketCost);
+      final c = s.startMatch('T20I', 'India', xi, 'Australia', seed: seed);
+      while (!c.finished) {
+        if (c.reviewDecision != null) {
+          asked++;
+          expect(c.yourReviewsLeft, greaterThan(0));
+          final j = jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>;
+          final back = GameSession.fromJson(j, data).match!;
+          expect(back.reviewDecision, isNotNull);
+          expect(back.inn.legalBalls, c.inn.legalBalls);
+          pausedSave++;
+          c.decideReview(asked.isEven);
+          back.decideReview(asked.isEven);
+          expect(back.inn.wickets, c.inn.wickets);
+          expect(back.inn.runs, c.inn.runs);
+        } else {
+          c.playNextOver();
+        }
+      }
+      final j = jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>;
+      expect(GameSession.fromJson(j, data).match!.match.result, c.match.result);
+    }
+    expect(asked, greaterThan(0));
+  });
+
+  test('a save from before DRS loads with DRS off', () {
+    final s = GameSession(data);
+    final xi = pickXi(data.squads('T20I').byNation['India']!, formats['T20I']!.wicketCost);
+    s.startMatch('T20I', 'India', xi, 'Australia', seed: 5);
+    final j = jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>;
+    (j['match'] as Map<String, dynamic>).remove('drs');
+    expect(GameSession.fromJson(j, data).match!.match.drs, isFalse);
+  });
 }
 
 Future<void> sim(WidgetTester tester) async {
+  await answerReviews(tester);
   await tester.tap(find.byKey(const Key('more')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('sim_innings')));
   await tester.pumpAndSettle();
+}
+
+/// Accepts any umpire's decision that is waiting for your review call.
+Future<void> answerReviews(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pumpAndSettle();
+    final no = find.byKey(const Key('review_no'));
+    if (no.evaluate().isEmpty) return;
+    await tester.tap(no);
+  }
 }
