@@ -452,20 +452,37 @@ class MatchController extends ChangeNotifier {
     return out;
   }
 
-  /// Lets the computer coach make your calls until the innings (or match) ends.
-  void simulateInnings() {
+  /// Auto play choices in overs: T20 5/10/15, ODI 10/20/30/40, Test 25/50/100.
+  List<int> get autoPlayChoices => match.rules.isTest
+      ? const [25, 50, 100]
+      : match.rules.overs >= 50
+      ? const [10, 20, 30, 40]
+      : const [5, 10, 15];
+
+  /// Overs left in this innings (null in a Test).
+  int? get oversLeft => match.rules.isTest ? null : match.oversFor(inn) - inn.oversDone;
+
+  /// Auto play to the end of this innings (or match).
+  void simulateInnings() => autoPlay();
+
+  /// Auto play: the computer coach makes your calls for [overs] overs, or to the end of the
+  /// innings when [overs] is null. It stops early at the end of the innings or match.
+  void autoPlay({int? overs}) {
     if (tossPending) decideToss(true);
     if (finished || followOnDecision || reviewDecision != null) return;
     final n = inn.number;
-    while (!finished && !followOnDecision && inn.number == n) {
+    var played = 0;
+    while (!finished && !followOnDecision && inn.number == n && (overs == null || played < overs)) {
       lastOver = _apply(const {'k': 'ai'});
       actions.add(const {'k': 'ai'});
+      played++;
     }
     notices = [];
     beforeOver = null;
     _takeNews();
-    log.insert(0, 'Computer coach finished the innings.');
-    _logBreak(n);
+    final ended = finished || inn.number != n || followOnDecision;
+    log.insert(0, ended || overs == null ? 'Auto play finished the innings.' : 'Auto play: $played overs played.');
+    if (ended) _logBreak(n);
     _prepareCalls();
     notifyListeners();
     onProgress?.call();

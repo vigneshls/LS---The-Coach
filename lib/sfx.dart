@@ -62,7 +62,7 @@ class AudioSfx with WidgetsBindingObserver implements Sfx {
   };
   static const crowdFile = 'sfx/crowd.ogg';
   static const _volume = {Cue.bounce: 0.7, Cue.pad: 0.9, Cue.catchBall: 0.9};
-  static const _crowdVolume = 0.35;
+  static const _crowdVolume = 0.07; // 20% of the 0.6.1 level (0.35), as Vignesh asked
 
   /// Sounds mix with each other and never stop music in other apps.
   static final _context = AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build();

@@ -133,7 +133,7 @@ class _AuctionScreenState extends State<AuctionScreen> {
                     FilledButton(
                       key: const Key('auction_bid'),
                       onPressed: next == null ? null : () => _act(a.bid),
-                      child: Text(next == null ? 'A) You cannot bid more' : 'A) Bid $next'),
+                      child: Text(next == null ? 'You cannot bid more' : 'Bid $next'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
@@ -141,16 +141,16 @@ class _AuctionScreenState extends State<AuctionScreen> {
                       onPressed: () => _act(a.settle),
                       child: Text(
                         a.leader == you
-                            ? 'B) Sold to you: next player'
+                            ? 'Sold to you: next player'
                             : a.leader.isEmpty
-                            ? 'B) Pass: next player'
-                            : 'B) Let it go: next player',
+                            ? 'Pass: next player'
+                            : 'Let it go: next player',
                       ),
                     ),
                     TextButton(
                       key: const Key('auction_auto'),
                       onPressed: () => _act(a.autoFinish),
-                      child: const Text('C) Computer bids for me'),
+                      child: const Text('Computer bids for me'),
                     ),
                   ],
                 ),

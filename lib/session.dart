@@ -28,9 +28,81 @@ class GameSession {
 
   Fixture? get fixture => comp == null || fixtureId == null ? null : comp!.fixtures[fixtureId!];
 
-  /// A team's squad: the nation's, or the franchise's from the auction.
-  List<Player> squadFor(String format, String team) =>
-      franchise?.squad(team) ?? data.squads(format).byNation[team] ?? const [];
+  /// The 15-player squads named before a series or tournament, by team: player ids. Empty for a
+  /// quick match, a franchise season and saves from before squads were named.
+  final Map<String, List<String>> squads = {};
+
+  /// Replacements made during this series or tournament, newest last: who came in for whom.
+  final List<({String team, String out, String into})> replacements = [];
+
+  /// A nation's whole list of players for [format]: where squads are picked and replacements come from.
+  List<Player> poolFor(String format, String team) => data.squads(format).byNation[team] ?? const [];
+
+  /// A team's squad: the franchise's from the auction, the squad named for this series or
+  /// tournament, or else the nation's whole list.
+  List<Player> squadFor(String format, String team) {
+    final f = franchise?.squad(team);
+    if (f != null) return f;
+    final pool = poolFor(format, team);
+    final ids = squads[team];
+    if (ids == null) return pool;
+    final byId = {for (final p in pool) p.id: p};
+    return [for (final id in ids) ?byId[id]];
+  }
+
+  /// Names every team's squad for the competition: yours as you picked it, the others by the computer.
+  void nameSquads(List<Player> yours) {
+    final k = comp;
+    if (k == null) return;
+    final w = formats[k.format]!.wicketCost;
+    squads
+      ..clear()
+      ..[k.you] = [for (final p in yours) p.id];
+    for (final t in k.teams) {
+      if (t != k.you) squads[t] = [for (final p in pickSquad(poolFor(k.format, t), w)) p.id];
+    }
+    autosave();
+  }
+
+  /// Players who could come in for [team]: the nation's list outside its squad, fit to play.
+  List<Player> replacementsFor(String format, String team) {
+    final inSquad = squads[team]?.toSet() ?? const <String>{};
+    return [
+      for (final p in poolFor(format, team))
+        if (!inSquad.contains(p.id) && fitness.available(p.id)) p,
+    ];
+  }
+
+  /// Replaces [out] in [team]'s squad with [into] from outside it, as an injury replacement: [out]
+  /// cannot come back into this squad.
+  void replace(String team, String out, String into) {
+    final ids = squads[team];
+    if (ids == null || !ids.contains(out) || ids.contains(into)) return;
+    ids[ids.indexOf(out)] = into;
+    replacements.add((team: team, out: out, into: into));
+    autosave();
+  }
+
+  /// The computer's sides replace an injured player only when they could not otherwise name an XI
+  /// with five bowlers.
+  void computerReplacements() {
+    final k = comp;
+    if (k == null || squads.isEmpty) return;
+    for (final t in k.teams) {
+      if (t == k.you || squads[t] == null) continue;
+      for (var guard = 0; guard < 4; guard++) {
+        final fit = squadFor(k.format, t).where((p) => fitness.available(p.id)).toList();
+        if (fit.length >= 11 && fit.where((p) => p.bowls).length >= 5) break;
+        final hurt = squadFor(k.format, t).where((p) => !fitness.available(p.id)).toList();
+        final options = replacementsFor(k.format, t);
+        if (hurt.isEmpty || options.isEmpty) break;
+        final needBowler = fit.where((p) => p.bowls).length < 5;
+        final out = hurt.firstWhere((p) => p.bowls == needBowler, orElse: () => hurt.first);
+        options.sort((a, b) => needBowler ? b.bowlRating.compareTo(a.bowlRating) : b.batRating.compareTo(a.batRating));
+        replace(t, out.id, options.first.id);
+      }
+    }
+  }
 
   /// The squad without players injured in an earlier match of this competition.
   List<Player> availableFor(String format, String team) {
@@ -42,15 +114,57 @@ class GameSession {
   /// Builds a computer-v-computer match for the fixtures you are not in.
   Match makeMatch(String format, String a, String b, int seed) {
     final w = formats[format]!.wicketCost;
+    final xa = pickXi(availableFor(format, a), w), xb = pickXi(availableFor(format, b), w);
+    // the same rules as your own matches: weather, toss, super over, tiring bowlers, form and captains
     return Match(
       format,
       a,
-      pickXi(availableFor(format, a), w),
+      xa,
       b,
-      pickXi(availableFor(format, b), w),
+      xb,
       data.model(format),
       seed: seed,
+      setup: MatchSetup.full.copyWith(
+        form: {
+          for (final p in [...xa, ...xb])
+            if ((fitness.form[p.id] ?? 1) != 1) p.id: fitness.form[p.id]!,
+        },
+        leadership: {a: leadershipBonus(defaultCaptain(xa)), b: leadershipBonus(defaultCaptain(xb))},
+      ),
     );
+  }
+
+  /// Fitness and form after a match: only the two squads in it heal or cool off.
+  void _afterMatch(String format, Match m) {
+    final ids = {
+      for (final t in m.teams.keys)
+        for (final p in squadFor(format, t)) p.id,
+      for (final xi in m.teams.values)
+        for (final p in xi) p.id,
+    };
+    fitness.afterMatch(m, squads: ids);
+  }
+
+  /// Plays every fixture left (after you are knocked out), with fitness and form as usual.
+  void playOutRest() {
+    final k = comp;
+    if (k == null) return;
+    while (k.next != null) {
+      final f = k.next!;
+      final m = makeMatch(k.format, f.a, f.b, f.seed).playAll();
+      _afterMatch(k.format, m);
+      k.record(f, FixtureResult.of(m));
+      computerReplacements();
+    }
+  }
+
+  /// Plays the computer fixtures up to your next match, with injuries and form for every side.
+  Fixture? playToYourMatch() {
+    final k = comp;
+    if (k == null) return null;
+    final f = k.simulateToYourMatch(makeMatch, played: (m) => _afterMatch(k.format, m));
+    computerReplacements();
+    return f;
   }
 
   /// The extra rules for your match: weather, toss, super over, fitness, form, captains and difficulty.
@@ -110,8 +224,9 @@ class GameSession {
     profile.career.addMatch(c.match);
     profile.development.noteAppearances(c.yourXi.map((p) => p.id));
     if (k != null && f != null) {
-      fitness.afterMatch(c.match);
+      _afterMatch(k.format, c.match);
       k.record(f, FixtureResult.of(c.match));
+      computerReplacements();
       fixtureId = null;
     }
     match = null;
@@ -146,11 +261,12 @@ class GameSession {
   void simulateYourMatch() {
     final k = comp;
     if (k == null) return;
-    final f = k.simulateToYourMatch(makeMatch);
+    final f = playToYourMatch();
     if (f == null) return;
     final m = makeMatch(k.format, f.a, f.b, f.seed).playAll();
-    fitness.afterMatch(m);
+    _afterMatch(k.format, m);
     k.record(f, FixtureResult.of(m));
+    computerReplacements();
     autosave();
   }
 
@@ -180,6 +296,11 @@ class GameSession {
     'fit': fitness.toJson(),
     if (seasonNews.isNotEmpty) 'sn': seasonNews,
     if (fixtureId != null) 'fx': fixtureId,
+    if (squads.isNotEmpty) 'sq': squads,
+    if (replacements.isNotEmpty)
+      'rp': [
+        for (final r in replacements) [r.team, r.out, r.into],
+      ],
     if (match != null) 'match': match!.toJson(),
   };
 
@@ -198,6 +319,13 @@ class GameSession {
     if (s.franchise?.league != null && s.comp != null) s.franchise!.league = s.comp;
     if (j['fit'] != null) s.fitness = FitnessBook.fromJson(j['fit'] as Map<String, dynamic>);
     s.seasonNews = List<String>.from(j['sn'] as List? ?? const []);
+    for (final e in (j['sq'] as Map<String, dynamic>? ?? const {}).entries) {
+      s.squads[e.key] = List<String>.from(e.value as List);
+    }
+    for (final r in (j['rp'] as List? ?? const [])) {
+      final l = List<String>.from(r as List);
+      s.replacements.add((team: l[0], out: l[1], into: l[2]));
+    }
     final m = j['match'] as Map<String, dynamic>?;
     if (m != null) {
       final fmt = m['format'] as String;

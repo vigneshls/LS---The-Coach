@@ -152,7 +152,18 @@ class _SquadScreenState extends State<SquadScreen> {
     final bench = squad.where((p) => !xi.contains(p)).toList();
     final error = validateXi(xi, squad);
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.you} XI · ${widget.format}')),
+      appBar: AppBar(
+        title: Text('${widget.you} XI · ${widget.format}'),
+        actions: [
+          TextButton.icon(
+            key: const Key('scout'),
+            onPressed: () => showScoutSheet(context, s, widget.format, widget.opponent),
+            icon: const Icon(Icons.manage_search),
+            label: Text('Scout ${widget.opponent}'),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
@@ -248,4 +259,63 @@ class _SquadScreenState extends State<SquadScreen> {
 
 extension on String {
   String? get ifEmpty => isEmpty ? null : this;
+}
+
+/// The opposition report before you pick your XI: their likely XI, the players to watch, and how
+/// they have done in this series or tournament.
+Future<void> showScoutSheet(BuildContext context, GameSession s, String format, String opponent) {
+  final their = pickXi(s.availableFor(format, opponent), formats[format]!.wicketCost);
+  final bats = [...their]..sort((a, b) => b.batRating.compareTo(a.batRating));
+  final bowls = their.where((p) => p.bowls).toList()..sort((a, b) => b.bowlRating.compareTo(a.bowlRating));
+  final hurt = [
+    for (final p in s.squadFor(format, opponent))
+      if (!s.fitness.available(p.id)) p.name,
+  ];
+  final k = s.comp;
+  final results = [
+    for (final f in k?.fixtures ?? const <Fixture>[])
+      if (f.played && f.involves(opponent)) f.result!.text,
+  ];
+  final totals = k?.playerTotals ?? const <String, PlayerLine>{};
+  String inComp(Player p) {
+    final l = totals[p.id];
+    if (l == null) return '';
+    return [
+          if (l.innings > 0) '${l.runs} ${l.runs == 1 ? 'run' : 'runs'}',
+          if (l.wickets > 0) '${l.wickets} ${l.wickets == 1 ? 'wkt' : 'wkts'}',
+        ].join(', ') +
+        (l.innings > 0 || l.wickets > 0 ? ' this event' : '');
+  }
+
+  String note(Player p) => [?s.fitness.label(p.id), inComp(p)].where((x) => x.isNotEmpty).join(' · ');
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.8,
+        child: ListView(
+          key: const Key('scout_sheet'),
+          children: [
+            SectionHeader(
+              'Scouting $opponent',
+              hint: 'Their likely XI from their fit squad. Ratings run from 0 to 100.',
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'Danger batters: ${bats.take(3).map((p) => '${p.name} (${p.batRating})').join(', ')}\n'
+                'Danger bowlers: ${bowls.take(3).map((p) => '${p.name} (${p.bowlRating})').join(', ')}'
+                '${hurt.isEmpty ? '' : '\nInjured: ${hurt.join(', ')}'}'
+                '${results.isEmpty ? '' : '\nSo far: ${results.join('; ')}'}',
+                key: const Key('scout_summary'),
+              ),
+            ),
+            const SectionHeader('Likely XI'),
+            for (final p in their) PlayerTile(player: p, note: note(p).isEmpty ? null : note(p)),
+          ],
+        ),
+      ),
+    ),
+  );
 }

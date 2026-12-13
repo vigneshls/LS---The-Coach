@@ -106,12 +106,14 @@ class AiCoach extends Coach {
     var pool = xi.where((p) => p.bowls && !match.injured.contains(p.id)).toList();
     if (pool.length < 4) pool = xi.where((p) => !match.injured.contains(p.id)).toList();
     final recent = inn.overBowlers.length > 12 ? inn.overBowlers.sublist(inn.overBowlers.length - 12) : inn.overBowlers;
+    // every captain rests a bowler after a long spell; a hard coach with fitness on rests him sooner
+    final restAfter = level == Difficulty.hard && match.setup.fitness
+        ? freshSpell(match.rules)
+        : freshSpell(match.rules) + 2;
     double score(Player p) =>
         bowlingValue(match.rules, p) -
-        0.05 * recent.where((id) => id == p.id).length -
-        (level == Difficulty.hard && match.setup.fitness && match.spellOverFor(inn, p.id) > freshSpell(match.rules)
-            ? 1
-            : 0);
+        0.08 * recent.where((id) => id == p.id).length -
+        (match.spellOverFor(inn, p.id) > restAfter ? 1 : 0);
     final legal = pool.where((p) => p.id != inn.lastBowler).toList()..sort((a, b) => score(b).compareTo(score(a)));
     if (legal.isNotEmpty) return legal.first;
     return xi.firstWhere((p) => p.id != inn.lastBowler);

@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game_data.dart';
 import '../session.dart';
-import 'competition_screen.dart';
+import 'name_squad.dart';
 
 /// Pick a bilateral series (any format, 1 to 5 matches) or one of the tournaments, with your own
 /// choice of teams.
@@ -181,7 +181,8 @@ class _CompetitionSetupScreenState extends State<CompetitionSetupScreen> {
     final comp = d == null
         ? Competition.series(format, you, opponent, matches, seed)
         : Competition.tournament(d, format, you, teams.toList(), seed);
-    final s = GameSession(widget.data, comp: comp)..autosave();
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => CompetitionScreen(session: s)));
+    // nothing is saved until the squad is named and locked
+    final s = GameSession(widget.data, comp: comp);
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => NameSquadScreen(session: s)));
   }
 }

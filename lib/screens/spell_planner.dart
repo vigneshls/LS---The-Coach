@@ -16,7 +16,7 @@ void showSpellPlanner(BuildContext context, MatchController c) {
     context: context,
     backgroundColor: _panel,
     isScrollControlled: true,
-    builder: (context) => SafeArea(
+    builder: (context) => DarkSafeArea(
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.86,
         child: SpellPlanner(c: c),
@@ -85,7 +85,7 @@ class _SpellPlannerState extends State<SpellPlanner> {
     final id = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: _panel,
-      builder: (context) => SafeArea(
+      builder: (context) => DarkSafeArea(
         child: ListView(
           shrinkWrap: true,
           children: [
@@ -270,7 +270,7 @@ class _SpellPlannerState extends State<SpellPlanner> {
                         }
                       : null,
                   child: const FittedBox(
-                    child: Text('A) USE THIS PLAN', style: TextStyle(fontWeight: FontWeight.w900)),
+                    child: Text('USE THIS PLAN', style: TextStyle(fontWeight: FontWeight.w900)),
                   ),
                 ),
               ),
@@ -286,7 +286,7 @@ class _SpellPlannerState extends State<SpellPlanner> {
                   },
                   child: const FittedBox(
                     child: Text(
-                      'B) COMPUTER PICKS',
+                      'COMPUTER PICKS',
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
                     ),
                   ),
@@ -348,7 +348,7 @@ class _SpellCard extends StatelessWidget {
     final last = first + spell.overs;
     return Container(
       key: Key('spell_$index'),
-      padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+      padding: const EdgeInsets.fromLTRB(10, 2, 4, 8),
       decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -360,37 +360,33 @@ class _SpellCard extends StatelessWidget {
                 style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1),
               ),
               const Spacer(),
-              IconButton(
-                key: Key('spell_${index}_remove'),
-                visualDensity: VisualDensity.compact,
-                onPressed: onRemove,
-                icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
+                child: _Step(key: Key('spell_${index}_remove'), icon: Icons.close, size: 30, onTap: onRemove),
               ),
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.only(right: 6, bottom: 8),
             child: Row(children: [who(spell.a, true), const SizedBox(width: 6), who(spell.b, false)]),
           ),
           Row(
             children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              _Step(
                 key: Key('spell_${index}_minus'),
-                onPressed: spell.overs > 1 ? () => onLength(spell.overs - 1) : null,
-                icon: const Icon(Icons.remove_circle_outline, color: Colors.white),
+                icon: Icons.remove,
+                onTap: spell.overs > 1 ? () => onLength(spell.overs - 1) : null,
               ),
-              Text(
-                '${spell.overs} over${spell.overs == 1 ? '' : 's'}',
-                key: Key('spell_${index}_overs'),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+              SizedBox(
+                width: 72,
+                child: Text(
+                  '${spell.overs} over${spell.overs == 1 ? '' : 's'}',
+                  key: Key('spell_${index}_overs'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                ),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                key: Key('spell_${index}_plus'),
-                onPressed: () => onLength(spell.overs + 1),
-                icon: const Icon(Icons.add_circle_outline, color: Colors.white),
-              ),
+              _Step(key: Key('spell_${index}_plus'), icon: Icons.add, onTap: () => onLength(spell.overs + 1)),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -411,4 +407,25 @@ class _SpellCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A round 3D step button with room around it, so it never covers the label beside it.
+class _Step extends StatelessWidget {
+  const _Step({super.key, required this.icon, required this.onTap, this.size = 36});
+  final IconData icon;
+  final VoidCallback? onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: IconButton(
+      padding: EdgeInsets.zero,
+      constraints: BoxConstraints.tight(Size.square(size)),
+      style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      iconSize: size * 0.55,
+      onPressed: onTap,
+      icon: Icon(icon),
+    ),
+  );
 }

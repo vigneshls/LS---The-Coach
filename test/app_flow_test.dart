@@ -171,6 +171,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('start_competition')));
     await tester.pumpAndSettle();
+    // name the squad: 15 picked for you, locked before the series starts
+    expect(find.byKey(const Key('squad_mix')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lock_squad')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('comp_status')), findsOneWidget);
     expect(find.textContaining('Next: '), findsOneWidget);
 
@@ -195,6 +199,8 @@ void main() {
 
     final s = await tester.runAsync(() => SaveStore.load('save_1', data));
     expect(s!.comp!.fixtures.first.played, isTrue);
+    expect(s.squads['India'], hasLength(15));
+    expect(s.squadFor('ODI', 'India'), hasLength(15));
     final info = await tester.runAsync(() => SaveStore.info('save_1'));
     expect(info!.name, 'My series');
 
@@ -310,7 +316,9 @@ Future<void> sim(WidgetTester tester) async {
   await answerReviews(tester);
   await tester.tap(find.byKey(const Key('more')));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('sim_innings')));
+  await tester.tap(find.byKey(const Key('auto_play')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('auto_play_innings')));
   await tester.pumpAndSettle();
 }
 

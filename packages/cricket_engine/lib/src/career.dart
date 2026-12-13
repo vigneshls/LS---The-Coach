@@ -218,7 +218,11 @@ class FitnessBook {
 
   /// After a finished match: form moves with how each player did against their usual numbers,
   /// injuries from the match keep the player out of the next one or two, and others heal.
-  void afterMatch(Match m) {
+  ///
+  /// With [squads], only those players' injuries heal and form fades (a computer-v-computer
+  /// fixture does not heal a player whose team was not in it).
+  void afterMatch(Match m, {Set<String>? squads}) {
+    bool mine(String id) => squads == null || squads.contains(id);
     final playedIds = <String>{};
     final perf = <String, double>{};
     for (final inn in m.innings) {
@@ -251,8 +255,8 @@ class FitnessBook {
       final delta = 0.03 * (perf[id] ?? 0).clamp(-1.5, 1.5);
       form[id] = (1 + 0.6 * (old - 1) + delta).clamp(0.9, 1.1).toDouble();
     }
-    form.updateAll((id, f) => playedIds.contains(id) ? f : 1 + 0.8 * (f - 1));
-    out.updateAll((id, n) => n - 1);
+    form.updateAll((id, f) => playedIds.contains(id) || !mine(id) ? f : 1 + 0.8 * (f - 1));
+    out.updateAll((id, n) => mine(id) ? n - 1 : n);
     out.removeWhere((id, n) => n <= 0);
     for (final id in m.injured) {
       if (m.setup.injured.contains(id)) continue;

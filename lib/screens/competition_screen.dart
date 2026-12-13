@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../session.dart';
 import 'match_screen.dart';
+import 'name_squad.dart';
 import 'saves.dart';
 import 'squad.dart';
 
@@ -34,7 +35,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
 
   void _advance() {
     if (s.match != null) return;
-    comp.simulateToYourMatch(s.makeMatch);
+    s.playToYourMatch();
     s.endSeasonIfDone();
     s.autosave();
   }
@@ -61,6 +62,95 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
     for (final p in s.squadFor(comp.format, comp.you))
       if (!s.fitness.available(p.id)) '${p.name} (out ${s.fitness.out[p.id]})',
   ];
+
+  String _name(String id) => s.poolFor(comp.format, comp.you).where((p) => p.id == id).firstOrNull?.name ?? id;
+
+  /// Leading run-scorers and wicket-takers, and the player of the series once it is over.
+  List<Widget> _statsSection(ThemeData t) {
+    final (runs, wkts) = comp.leaders();
+    if (runs.isEmpty && wkts.isEmpty) return const [];
+    final awards = comp.awards;
+    final pos = comp.playerOfSeries;
+    String star(PlayerLine l) => (awards[l.id] ?? 0) > 0 ? ' · ${awards[l.id]}x player of the match' : '';
+    Widget line(String text, PlayerLine l) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Text(
+        text,
+        style: TextStyle(fontWeight: l.team == comp.you ? FontWeight.w700 : FontWeight.w400, fontSize: 13),
+      ),
+    );
+    return [
+      if (pos != null) ...[
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('player_of_series'),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Text(
+              'Player of the ${comp.kind == CompetitionKind.series ? 'series' : 'tournament'}: '
+              '${pos.name} (${pos.team}) · ${pos.runs} runs, ${pos.wickets} wickets',
+              style: t.textTheme.titleSmall,
+            ),
+          ),
+        ),
+      ],
+      const SizedBox(height: 16),
+      Text('Most runs', style: t.textTheme.titleSmall, key: const Key('most_runs')),
+      for (final l in runs)
+        line(
+          '${l.name} (${l.team}) · ${l.runs} runs in ${l.innings} inns, SR '
+          '${l.balls == 0 ? '-' : (100 * l.runs / l.balls).toStringAsFixed(0)}${star(l)}',
+          l,
+        ),
+      const SizedBox(height: 10),
+      Text('Most wickets', style: t.textTheme.titleSmall, key: const Key('most_wickets')),
+      for (final l in wkts)
+        line(
+          '${l.name} (${l.team}) · ${l.wickets} wkts for ${l.conceded}, econ '
+          '${l.overs == 0 ? '-' : (l.conceded / l.overs).toStringAsFixed(1)}${star(l)}',
+          l,
+        ),
+    ];
+  }
+
+  /// Your locked squad, with a way to replace an injured player from outside it.
+  Widget _squadSection(ThemeData t) {
+    final squad = s.squadFor(comp.format, comp.you);
+    final mine = s.replacements.where((r) => r.team == comp.you).toList();
+    final hurt = squad.any((p) => !s.fitness.available(p.id));
+    return ExpansionTile(
+      key: Key('squad_panel_$hurt'),
+      tilePadding: EdgeInsets.zero,
+      initiallyExpanded: hurt,
+      title: Text('Your squad · ${squad.length} (locked)', style: t.textTheme.titleSmall),
+      subtitle: hurt ? const Text('An injured player can be replaced from outside the squad.') : null,
+      children: [
+        for (final p in squad)
+          PlayerTile(
+            key: Key('squad_${p.id}'),
+            player: p,
+            note: [
+              if (!s.fitness.available(p.id)) 'Injured, out ${s.fitness.out[p.id]}',
+              ?s.fitness.label(p.id),
+            ].join(' · ').ifEmpty,
+            trailing: !s.fitness.available(p.id) && s.match == null && !comp.finished
+                ? OutlinedButton(
+                    key: Key('replace_${p.id}'),
+                    onPressed: () async {
+                      if (await showReplacementSheet(context, s, p) && mounted) setState(() {});
+                    },
+                    child: const Text('Replace'),
+                  )
+                : null,
+          ),
+        for (final r in mine)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Replacement: ${_name(r.into)} came in for ${_name(r.out)}', style: t.textTheme.bodySmall),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +205,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
                     FilledButton(
                       key: const Key('play_fixture'),
                       onPressed: () => _play(next),
-                      child: const Text('A) Coach this match'),
+                      child: const Text('Coach this match'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
@@ -124,16 +214,13 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
                         s.simulateYourMatch();
                         _advance();
                       }),
-                      child: const Text('B) Let the computer play it'),
+                      child: const Text('Auto play this match'),
                     ),
                   ] else if (!comp.finished)
                     OutlinedButton(
                       key: const Key('play_out'),
                       onPressed: () => setState(() {
-                        while (comp.next != null) {
-                          final f = comp.next!;
-                          comp.record(f, FixtureResult.of(s.makeMatch(comp.format, f.a, f.b, f.seed).playAll()));
-                        }
+                        s.playOutRest();
                         s.endSeasonIfDone();
                         s.autosave();
                       }),
@@ -169,6 +256,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
               Text(g, style: t.textTheme.titleSmall),
               _Table(rows: comp.table(g), you: comp.you),
             ],
+          ..._statsSection(t),
           const SizedBox(height: 16),
           Text('Fixtures', style: t.textTheme.titleSmall),
           for (final f in comp.fixtures)
@@ -181,6 +269,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
               ),
               subtitle: f.result == null ? null : Text(f.result!.text),
             ),
+          if (s.squads[comp.you] != null) _squadSection(t),
         ],
       ),
     );
@@ -230,4 +319,8 @@ class _Table extends StatelessWidget {
       ],
     );
   }
+}
+
+extension on String {
+  String? get ifEmpty => isEmpty ? null : this;
 }

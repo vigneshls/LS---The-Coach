@@ -87,11 +87,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => AlertDialog(
         title: Text(q),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('B) Keep')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep')),
           FilledButton(
             key: const Key('confirm_reset'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('A) Clear'),
+            child: const Text('Clear'),
           ),
         ],
       ),

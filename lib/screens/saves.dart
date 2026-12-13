@@ -70,11 +70,11 @@ Future<String?> _askName(BuildContext context, String initial) {
       title: const Text('Name this save'),
       content: TextField(key: const Key('save_name'), controller: ctl, autofocus: true, maxLength: 30),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(d), child: const Text('B) Cancel')),
+        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
         FilledButton(
           key: const Key('save_confirm'),
           onPressed: () => Navigator.pop(d, ctl.text.trim().isEmpty ? initial : ctl.text.trim()),
-          child: const Text('A) Save'),
+          child: const Text('Save'),
         ),
       ],
     ),

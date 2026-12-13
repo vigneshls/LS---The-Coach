@@ -47,7 +47,7 @@ class _FormatRecords extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: Text(
             'No ${formatNames[format]} matches yet. Every match you coach to the end, and every one '
-            'the computer plays for you, adds to these stats.',
+            'you auto play, adds to these stats.',
             textAlign: TextAlign.center,
           ),
         ),

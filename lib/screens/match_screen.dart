@@ -270,7 +270,7 @@ class _ThinBar extends StatelessWidget {
           Expanded(
             child: _BigButton(
               key: const Key('toss_bat'),
-              label: 'A) BAT FIRST',
+              label: 'BAT FIRST',
               icon: Icons.sports_cricket,
               gold: true,
               height: 44,
@@ -282,7 +282,7 @@ class _ThinBar extends StatelessWidget {
           Expanded(
             child: _BigButton(
               key: const Key('toss_bowl'),
-              label: 'B) BOWL FIRST',
+              label: 'BOWL FIRST',
               icon: Icons.sports_baseball_outlined,
               height: 44,
               small: true,
@@ -315,7 +315,7 @@ class _ThinBar extends StatelessWidget {
                 flex: 6,
                 child: _BigButton(
                   key: const Key('review_yes'),
-                  label: 'A) REVIEW ${r.umpireOut ? 'OUT' : 'NOT OUT'} ($left LEFT)',
+                  label: 'REVIEW ${r.umpireOut ? 'OUT' : 'NOT OUT'} ($left LEFT)',
                   icon: Icons.tv,
                   gold: true,
                   height: 44,
@@ -328,7 +328,7 @@ class _ThinBar extends StatelessWidget {
                 flex: 4,
                 child: _BigButton(
                   key: const Key('review_no'),
-                  label: 'B) ACCEPT',
+                  label: 'ACCEPT',
                   height: 44,
                   small: true,
                   onTap: () => c.decideReview(false),
@@ -346,7 +346,7 @@ class _ThinBar extends StatelessWidget {
             flex: 6,
             child: _BigButton(
               key: const Key('plan_open'),
-              label: 'A) PLAN SPELLS IN PAIRS',
+              label: 'PLAN SPELLS IN PAIRS',
               icon: Icons.groups_2_outlined,
               gold: true,
               height: 44,
@@ -359,7 +359,7 @@ class _ThinBar extends StatelessWidget {
             flex: 4,
             child: _BigButton(
               key: const Key('plan_skip'),
-              label: 'B) COMPUTER PICKS',
+              label: 'COMPUTER PICKS',
               height: 44,
               small: true,
               onTap: () => c.setPlan(SpellPlan(c.inn.oversDone, const [])),
@@ -373,7 +373,7 @@ class _ThinBar extends StatelessWidget {
           Expanded(
             child: _BigButton(
               key: const Key('enforce'),
-              label: 'A) ENFORCE FOLLOW-ON',
+              label: 'ENFORCE FOLLOW-ON',
               gold: true,
               height: 44,
               small: true,
@@ -384,7 +384,7 @@ class _ThinBar extends StatelessWidget {
           Expanded(
             child: _BigButton(
               key: const Key('bat_again'),
-              label: 'B) BAT AGAIN',
+              label: 'BAT AGAIN',
               height: 44,
               small: true,
               onTap: () => c.decideFollowOn(false),
@@ -456,7 +456,7 @@ class _ThinBar extends StatelessWidget {
       context: context,
       backgroundColor: _panel,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
+      builder: (context) => DarkSafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
           child: ListenableBuilder(
@@ -486,6 +486,55 @@ class _ThinBar extends StatelessWidget {
     );
   }
 
+  /// Auto play: pick how many overs the computer coach plays for you.
+  void _showAutoPlay(BuildContext context) {
+    final left = c.oversLeft;
+    Widget tile(String key, String label, VoidCallback? onTap) => ListTile(
+      key: Key(key),
+      enabled: onTap != null,
+      leading: Icon(Icons.fast_forward_rounded, color: onTap == null ? Colors.white38 : _gold),
+      title: Text(
+        label,
+        style: TextStyle(color: onTap == null ? Colors.white38 : Colors.white, fontWeight: FontWeight.w700),
+      ),
+      onTap: onTap,
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      builder: (context) => DarkSafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text(
+                left == null ? 'AUTO PLAY' : 'AUTO PLAY · $left OVERS LEFT',
+                style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+              ),
+            ),
+            for (final n in c.autoPlayChoices)
+              tile(
+                'auto_play_$n',
+                '$n overs',
+                left != null && n >= left
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        c.autoPlay(overs: n);
+                      },
+              ),
+            tile('auto_play_innings', 'To the end of this innings', () {
+              Navigator.pop(context);
+              c.autoPlay();
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showMenu(BuildContext context) {
     final outer = context;
     Widget tile(String key, IconData icon, String label, VoidCallback onTap) => ListTile(
@@ -500,14 +549,15 @@ class _ThinBar extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _panel,
-      builder: (context) => SafeArea(
+      builder: (context) => DarkSafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            tile('sim_innings', Icons.fast_forward_rounded, 'Sim the rest of this innings', () {
-              Navigator.pop(context);
-              c.simulateInnings();
-            }),
+            if (!c.finished)
+              tile('auto_play', Icons.fast_forward_rounded, 'Auto play', () {
+                Navigator.pop(context);
+                _showAutoPlay(outer);
+              }),
             tile('tab_scorecard', Icons.table_rows_outlined, 'Scorecard', () {
               Navigator.pop(context);
               _sheet(outer, _ScorecardTab(c: c));
@@ -544,7 +594,7 @@ class _ThinBar extends StatelessWidget {
       context: context,
       backgroundColor: _panel,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
+      builder: (context) => DarkSafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
           child: SizedBox(height: MediaQuery.sizeOf(context).height * (tall ? 0.72 : 0.5), child: child),
@@ -560,11 +610,11 @@ class _ThinBar extends StatelessWidget {
         title: Text('Declare at ${c.inn.runs}/${c.inn.wickets}?'),
         content: Text(c.lead >= 0 ? 'You lead by ${c.lead}.' : 'You trail by ${-c.lead}.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('B) Keep batting')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep batting')),
           FilledButton(
             key: const Key('confirm_declare'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('A) Declare'),
+            child: const Text('Declare'),
           ),
         ],
       ),
@@ -659,7 +709,7 @@ class _BattingCalls extends StatelessWidget {
           context: context,
           backgroundColor: _panel,
           isScrollControlled: true,
-          builder: (context) => SafeArea(
+          builder: (context) => DarkSafeArea(
             child: SizedBox(
               height: MediaQuery.sizeOf(context).height * 0.6,
               child: BatterCalls(c: c),
@@ -789,7 +839,7 @@ class _BowlingCalls extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _panel,
-      builder: (context) => SafeArea(
+      builder: (context) => DarkSafeArea(
         child: ListView(
           shrinkWrap: true,
           children: [
@@ -1143,6 +1193,16 @@ class _ResultBar extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
         ),
+        if (PlayerLine.best(PlayerLine.ofMatch(c.match).values, w) case final b?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Player of the match: ${b.name} (${b.team}) · ${b.summary}',
+              key: const Key('player_of_match'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 12),
+            ),
+          ),
         Row(
           children: [
             Expanded(
@@ -1189,12 +1249,12 @@ class _ResultBar extends StatelessWidget {
 /// The guided first match, one step at a time.
 const tutorialSteps = [
   'Welcome, coach. The ground shows every ball. TV and TOP at the top right switch the camera.',
-  'Before the first ball, read the pitch and weather. If you win the toss, choose A) bat or B) bowl.',
+  'Before the first ball, read the pitch and weather. If you win the toss, choose to bat or bowl.',
   'Bowling first? Plan your spells in pairs, or let the computer pick the bowlers for you.',
   'The left button at the bottom holds your calls: bowler, field, line and length, or how hard to bat.',
   'Set your own field there too, within the fielding limits, and give each batter a call or change the order.',
   'Press PLAY OVER. The over plays ball by ball; tight decisions let you call for a review.',
-  'The ... menu has the scorecard, commentary, wagon wheel, pitch map, saving, and a quick sim.',
+  'The ... menu has the scorecard, commentary, wagon wheel, pitch map, saving, and Auto play.',
   'That is all. Finish this match, or leave any time; your stats go into Records.',
 ];
 

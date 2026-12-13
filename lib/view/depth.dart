@@ -191,3 +191,37 @@ class _RaisedState extends State<Raised> {
     );
   }
 }
+
+/// The raised colour that the match panels already use for their cards and pickers.
+const darkRaised = Color(0xFF223A66);
+
+/// Secondary, outline, text and icon buttons on the dark match panels. The light theme puts them on
+/// the page's light surface, which hid their white labels. Here they sit on the panels' own raised
+/// navy, with white text and icons and a faint edge, and keep the 3D light and shade.
+ThemeData darkPanel(ThemeData t) {
+  final fill = WidgetStateProperty.resolveWith(
+    (s) => s.contains(WidgetState.disabled) ? darkRaised.withValues(alpha: 0.45) : darkRaised,
+  );
+  final ink = WidgetStateProperty.resolveWith(
+    (s) => s.contains(WidgetState.disabled) ? const Color(0x61FFFFFF) : const Color(0xFFFFFFFF),
+  );
+  const edge = WidgetStatePropertyAll(BorderSide(color: Color(0x3DFFFFFF)));
+  final style = ButtonStyle(backgroundColor: fill, foregroundColor: ink, iconColor: ink);
+  return t.copyWith(
+    outlinedButtonTheme: OutlinedButtonThemeData(style: style.copyWith(side: edge).merge(t.outlinedButtonTheme.style)),
+    textButtonTheme: TextButtonThemeData(style: style.merge(t.textButtonTheme.style)),
+    iconButtonTheme: IconButtonThemeData(style: style.merge(t.iconButtonTheme.style)),
+  );
+}
+
+/// A dark match panel's [SafeArea] that also gives its buttons the [darkPanel] look.
+class DarkSafeArea extends StatelessWidget {
+  const DarkSafeArea({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: darkPanel(Theme.of(context)),
+    child: SafeArea(child: child),
+  );
+}

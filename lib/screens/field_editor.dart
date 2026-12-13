@@ -2,6 +2,7 @@ import 'package:cricket_engine/cricket_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../match_controller.dart';
+import '../view/depth.dart';
 
 const _ink = Color(0xFF0E1A33);
 const _gold = Color(0xFFF2C230);
@@ -12,7 +13,7 @@ Future<void> showFieldEditor(BuildContext context, MatchController c) => showMod
   context: context,
   backgroundColor: const Color(0xFF13233F),
   isScrollControlled: true,
-  builder: (context) => SafeArea(child: FieldEditor(c: c)),
+  builder: (context) => DarkSafeArea(child: FieldEditor(c: c)),
 );
 
 class FieldEditor extends StatefulWidget {
@@ -81,6 +82,12 @@ class _FieldEditorState extends State<FieldEditor> {
             style: TextStyle(color: why == null ? _gold : const Color(0xFFFF8A80), fontSize: 12),
           ),
           const SizedBox(height: 8),
+          const Text(
+            'START FROM A READY FIELD',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xB3FFFFFF), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1),
+          ),
+          const SizedBox(height: 6),
           Row(
             children: [
               for (final p in FieldPreset.values) ...[
@@ -90,7 +97,7 @@ class _FieldEditorState extends State<FieldEditor> {
                     key: Key('field_start_${p.name}'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
                     onPressed: () => setState(() => spots = List.of(presetSetup(p, c.isTest ? 9 : c.maxDeep).spots)),
-                    child: FittedBox(child: Text('Start from ${p.name}')),
+                    child: FittedBox(child: Text('${p.name[0].toUpperCase()}${p.name.substring(1)}')),
                   ),
                 ),
               ],

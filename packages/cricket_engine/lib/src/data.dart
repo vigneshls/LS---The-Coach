@@ -175,6 +175,10 @@ class Squads {
 
 double _d(Object? v) => (v as num).toDouble();
 
+/// The smallest nation list a format has: room for a 15-player tournament squad and a few outside it
+/// for injury replacements.
+const poolSize = 18;
+
 /// Nation squads for a format from a decoded player pack (player_pack.json).
 Squads loadSquads(String format, Map<String, dynamic> pack) {
   final block = pack['formats'][format] as Map<String, dynamic>;
@@ -241,7 +245,7 @@ Squads loadSquads(String format, Map<String, dynamic> pack) {
       ..sort((a, b) => ((b['last_match'] ?? '') as String).compareTo((a['last_match'] ?? '') as String));
     for (final r in orows) {
       final squad = squads.putIfAbsent(r['nation'] as String, () => []);
-      if (seen.contains(r['id']) || squad.length >= 14 || r['active'] != true) continue;
+      if (seen.contains(r['id']) || squad.length >= poolSize || r['active'] != true) continue;
       seen.add(r['id'] as String);
       final bats = r['bat_sr'] != null && ((r['bat_rating'] as num?) ?? 0) >= 55;
       final bowls = r['bowl_econ'] != null;
@@ -288,5 +292,36 @@ String? validateXi(List<Player> xi, List<Player> squad) {
   if (xi.map((p) => p.id).toSet().length != 11) return 'A player is picked twice.';
   if (!xi.every(squad.contains)) return 'Every player must be in the squad.';
   if (xi.where((p) => p.bowls).length < 5) return 'Pick at least 5 bowlers so the overs can be bowled.';
+  return null;
+}
+
+/// Players in a tournament squad, as in ICC events.
+const tournamentSquadSize = 15;
+
+/// The computer's tournament squad from a nation's [pool]: its best XI, then the best of the rest,
+/// with at least six who bowl when the pool has them, so an injury still leaves five bowlers.
+List<Player> pickSquad(List<Player> pool, double wicketCost, {int size = tournamentSquadSize}) {
+  if (pool.length <= size) return List.of(pool);
+  final squad = pickXi(pool, wicketCost);
+  double worth(Player p) => p.batValue(wicketCost) * 10 + p.bowlRating + p.batRating;
+  final rest = pool.where((p) => !squad.contains(p)).toList()..sort((a, b) => worth(b).compareTo(worth(a)));
+  if (squad.where((p) => p.bowls).length < 6) {
+    final b = rest.where((p) => p.bowls).toList()..sort((a, b) => b.bowlRating.compareTo(a.bowlRating));
+    if (b.isNotEmpty) {
+      squad.add(b.first);
+      rest.remove(b.first);
+    }
+  }
+  squad.addAll(rest.take(size - squad.length));
+  return squad;
+}
+
+/// Checks a tournament squad: exactly [size] distinct players from the nation's list, with at
+/// least five who bowl so an XI can be picked.
+String? validateSquad(List<Player> squad, List<Player> pool, {int size = tournamentSquadSize}) {
+  if (squad.map((p) => p.id).toSet().length != squad.length) return 'A player is picked twice.';
+  if (!squad.every(pool.contains)) return 'Every player must be from the nation\'s list.';
+  if (squad.length != size) return 'Pick exactly $size players (now ${squad.length}).';
+  if (squad.where((p) => p.bowls).length < 5) return 'Pick at least 5 bowlers, or no XI can bowl the overs.';
   return null;
 }
