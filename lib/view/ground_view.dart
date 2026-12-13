@@ -109,30 +109,39 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
 
   /// Sound cues of one ball: (seconds into the ball, cue).
   static List<(double, Cue)> _cues(BallPlan b) => [
+    if (b.shot != Shot.wide) (shotStart * 0.867, Cue.bounce), // the ball pitches
     if (b.shot != Shot.wide &&
         b.shot != Shot.bye &&
         b.shot != Shot.bowled &&
         b.shot != Shot.stumped &&
         b.shot != Shot.lbw)
       (shotStart * 0.97, Cue.bat),
+    if (b.shot == Shot.lbw) (shotStart * 0.97, Cue.pad),
     if (b.shot == Shot.bowled) (shotStart + 0.02, Cue.stumps),
     if (b.shot == Shot.stumped) (shotStart + 0.5, Cue.stumps),
+    if (b.shot == Shot.caught) (labelStart - 0.05, Cue.catchBall),
     if (b.shot == Shot.runOut) (labelStart - 0.15, Cue.stumps),
     if (b.shot == Shot.four) (labelStart - 0.1, Cue.cheer),
     if (b.shot == Shot.six || b.wicket) (labelStart, Cue.bigCheer),
   ];
 
+  /// Set when the coach skips to the end of the over, so the skipped balls stay quiet.
+  bool _skipped = false;
+
   void _sounds() {
     final t = _over.value * _seconds;
     final from = _lastT;
     _lastT = t;
-    if (!_over.isAnimating || t < from || t - from > 0.5) return; // skipped ahead: stay quiet
+    // A slow frame on a phone can jump well past half a second; 0.6.0 went silent then. Only a skip
+    // or a restart keeps quiet now.
+    if (_skipped || t <= from) return;
     final starts = ballStarts(_plans);
     for (var k = 0; k < _plans.length; k++) {
       for (final (at, cue) in _cues(_plans[k])) {
         final local = _plans[k].timeOf(at);
         final when = starts[k] + local;
-        if (local >= 0 && when > from && when <= t) Sfx.instance.play(cue);
+        // after a long stall, play only what fell in the last second, not a pile-up of old cues
+        if (local >= 0 && when > from && when <= t && t - when < 1.0) Sfx.instance.play(cue);
       }
     }
   }
@@ -141,11 +150,13 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
     if (_plans.isEmpty) return;
     _over.duration = Duration(milliseconds: (_seconds * 1000).round());
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _skipped = true;
       _over.value = 1;
       _report();
     } else {
       _reported = -1;
       _lastT = 0;
+      _skipped = false;
       _over.forward(from: 0);
     }
   }
@@ -167,6 +178,7 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
 
   void _skip() {
     if (_over.isAnimating) {
+      _skipped = true;
       _over.value = 1;
     } else {
       _play();

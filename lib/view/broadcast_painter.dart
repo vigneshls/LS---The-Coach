@@ -14,7 +14,7 @@ class BroadcastCam {
   final Size size;
   BroadcastCam._(this.eye, this.f, this.r, this.u, this.focal, this.size);
 
-  static const _eye = (181.0, 28.0, 78.0), _look = (182.0, 196.0, 0.0);
+  static const _eye = (181.0, 28.0, 78.0), _look = (180.6, 196.0, 0.0);
   static const _highEye = (180.0, -30.0, 190.0);
 
   factory BroadcastCam.of(Frame fr, Size size) {
@@ -25,7 +25,7 @@ class BroadcastCam {
     final f = _norm(_sub(t, e));
     final r = _norm(_cross(f, (0, 0, 1)));
     final u = _cross(r, f);
-    final focal = size.height * (1.55 - 0.6 * k);
+    final focal = size.height * (1.95 - 1.0 * k);
     return BroadcastCam._(e, f, r, u, focal, size);
   }
 
@@ -287,9 +287,8 @@ class BroadcastPainter extends CustomPainter {
       canvas.drawLine(shoulder, cam.at(x + 1.2, y, 3.4), arm);
     }
     if (q.role == Role.striker || q.role == Role.nonStriker) {
-      final a = (q.role == Role.striker ? frame.batAngle : 160) * math.pi / 180;
-      final hands = (x - 0.4, y, 3.6);
-      final tip = (x - 0.4 - 3.6 * math.sin(a) * 0.6, y - 1.2 * math.cos(a), 3.6 - 3.4 * math.cos(a));
+      final angle = q.role == Role.striker ? frame.batAngle : 160.0;
+      final hands = batPoint(x, y, angle, 0), tip = batPoint(x, y, angle, 1);
       canvas.drawLine(
         cam.at(hands.$1, hands.$2, hands.$3),
         cam.at(tip.$1, tip.$2, tip.$3),

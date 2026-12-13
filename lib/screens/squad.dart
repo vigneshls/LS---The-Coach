@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../session.dart';
 import 'match_screen.dart';
+import '../view/section.dart';
 
 String roleOf(Player p) {
   if (p.bowls && p.batRating >= 60) return 'All-rounder';
@@ -79,6 +80,73 @@ class _SquadScreenState extends State<SquadScreen> {
     s.data.profile.save();
   }
 
+  /// Puts [p] from the bench into the XI at place [i], in the same batting position.
+  void _replace(int i, Player p) {
+    if (xi.contains(p) || !s.fitness.available(p.id)) return;
+    setState(() {
+      final gone = xi[i];
+      xi[i] = p;
+      if (gone.id == captain) captain = defaultCaptain(xi).id;
+    });
+  }
+
+  Future<void> _pickWhoGoes(BuildContext context, Player p) async {
+    final i = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Bring in ${p.name} for'),
+        children: [
+          for (var k = 0; k < xi.length; k++)
+            SimpleDialogOption(
+              key: Key('swap_out_${xi[k].id}'),
+              onPressed: () => Navigator.pop(context, k),
+              child: Text('${k + 1}. ${xi[k].name} · ${roleOf(xi[k])}'),
+            ),
+        ],
+      ),
+    );
+    if (i != null && mounted) _replace(i, p);
+  }
+
+  Widget _benchTile(BuildContext context, Player p) {
+    final fit = s.fitness.available(p.id);
+    final tile = PlayerTile(
+      player: p,
+      note: _note(p),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            key: Key('swap_in_${p.id}'),
+            tooltip: 'Swap into the XI',
+            icon: const Icon(Icons.swap_vert),
+            onPressed: !fit || xi.isEmpty ? null : () => _pickWhoGoes(context, p),
+          ),
+          IconButton(
+            tooltip: 'Add to XI',
+            icon: const Icon(Icons.add_circle_outline),
+            onPressed: xi.length >= 11 || !fit ? null : () => setState(() => xi.add(p)),
+          ),
+        ],
+      ),
+    );
+    if (!fit) return tile;
+    return LongPressDraggable<Player>(
+      key: Key('bench_${p.id}'),
+      data: p,
+      feedback: Material(
+        elevation: 6,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.4, child: tile),
+      child: tile,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bench = squad.where((p) => !xi.contains(p)).toList();
@@ -88,66 +156,63 @@ class _SquadScreenState extends State<SquadScreen> {
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                'Batting order (drag to reorder) · ${xi.length} of 11 · '
-                '${xi.where((p) => p.bowls).length} bowlers · tap the star to pick your captain',
-              ),
+            child: SectionHeader(
+              'Batting order · ${xi.length} of 11 · ${xi.where((p) => p.bowls).length} bowlers',
+              hint: 'Hold a player and drag to move them. Tap the star to pick your captain.',
             ),
           ),
           SliverReorderableList(
             itemCount: xi.length,
+            // onReorderItem gives the place the player ends up at, already allowing for his removal
             onReorderItem: (a, b) => setState(() => xi.insert(b, xi.removeAt(a))),
-            itemBuilder: (context, i) => Material(
+            itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
               key: ValueKey(xi[i].id),
-              child: PlayerTile(
-                player: xi[i],
-                note: _note(xi[i]),
-                leading: ReorderableDragStartListener(
-                  index: i,
-                  child: CircleAvatar(child: Text('${i + 1}')),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      key: Key('captain_${xi[i].id}'),
-                      tooltip: 'Make captain',
-                      icon: Icon(xi[i].id == captain ? Icons.star : Icons.star_border),
-                      color: xi[i].id == captain ? const Color(0xFFE0A800) : null,
-                      onPressed: () => _setCaptain(xi[i]),
+              index: i,
+              child: DragTarget<Player>(
+                onWillAcceptWithDetails: (d) => !xi.contains(d.data) && s.fitness.available(d.data.id),
+                onAcceptWithDetails: (d) => _replace(i, d.data),
+                builder: (context, hovering, _) => Material(
+                  key: Key('xi_${xi[i].id}'),
+                  color: hovering.isEmpty ? null : Theme.of(context).colorScheme.secondaryContainer,
+                  child: PlayerTile(
+                    player: xi[i],
+                    note: hovering.isEmpty ? _note(xi[i]) : 'Drop to replace with ${hovering.first!.name}',
+                    leading: ReorderableDragStartListener(
+                      index: i,
+                      child: CircleAvatar(child: Text('${i + 1}')),
                     ),
-                    IconButton(
-                      tooltip: 'Drop from XI',
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: () => setState(() {
-                        final gone = xi.removeAt(i);
-                        if (gone.id == captain && xi.isNotEmpty) captain = defaultCaptain(xi).id;
-                      }),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: Key('captain_${xi[i].id}'),
+                          tooltip: 'Make captain',
+                          icon: Icon(xi[i].id == captain ? Icons.star : Icons.star_border),
+                          color: xi[i].id == captain ? const Color(0xFFE0A800) : null,
+                          onPressed: () => _setCaptain(xi[i]),
+                        ),
+                        IconButton(
+                          tooltip: 'Drop from XI',
+                          icon: const Icon(Icons.remove_circle_outline),
+                          onPressed: () => setState(() {
+                            final gone = xi.removeAt(i);
+                            if (gone.id == captain && xi.isNotEmpty) captain = defaultCaptain(xi).id;
+                          }),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-          const SliverToBoxAdapter(
-            child: Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Bench')),
+          SliverToBoxAdapter(
+            child: SectionHeader(
+              'Bench · ${bench.length}',
+              hint: 'Hold a player and drop them on an XI player to swap, or tap the swap button.',
+            ),
           ),
-          SliverList.list(
-            children: [
-              for (final p in bench)
-                PlayerTile(
-                  player: p,
-                  note: _note(p),
-                  trailing: IconButton(
-                    tooltip: 'Add to XI',
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: xi.length >= 11 || !s.fitness.available(p.id) ? null : () => setState(() => xi.add(p)),
-                  ),
-                ),
-            ],
-          ),
+          SliverList.list(children: [for (final p in bench) _benchTile(context, p)]),
           const SliverToBoxAdapter(child: SizedBox(height: 96)),
         ],
       ),
@@ -156,6 +221,7 @@ class _SquadScreenState extends State<SquadScreen> {
           padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (error != null)
                 Padding(

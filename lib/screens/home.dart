@@ -11,6 +11,7 @@ import 'records.dart';
 import 'settings.dart';
 import 'saves.dart';
 import 'setup.dart';
+import '../view/depth.dart';
 import '../view/logo.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -64,12 +65,12 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Spacer(),
-              const Center(child: LsLogo(key: Key('logo'), size: 220)),
+              const Spacer(flex: 2),
+              const Center(child: LsLogo(key: Key('logo'), size: 170)),
               const SizedBox(height: 8),
               Text('Coach a national side, over by over.', style: t.textTheme.titleMedium, textAlign: TextAlign.center),
               const Spacer(),
@@ -95,21 +96,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: const Text('Quick match'),
                 onPressed: () => _go(SetupScreen(data: widget.data)),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               FilledButton.tonalIcon(
                 key: const Key('competitions'),
                 icon: const Icon(Icons.emoji_events_outlined),
                 label: const Text('Series & tournaments'),
                 onPressed: () => _go(CompetitionSetupScreen(data: widget.data)),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               FilledButton.tonalIcon(
                 key: const Key('franchise'),
                 icon: const Icon(Icons.gavel_rounded),
                 label: const Text('Franchise league & auction'),
                 onPressed: () => _go(FranchiseScreen(data: widget.data)),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 key: const Key('load_game'),
                 icon: const Icon(Icons.folder_open),
@@ -159,18 +160,21 @@ class _Small extends StatelessWidget {
   final bool dot;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(12),
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Badge(isLabelVisible: dot, smallSize: 8, child: Icon(icon)),
-          const SizedBox(height: 2),
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
-        ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Raised(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Badge(isLabelVisible: dot, smallSize: 8, child: Icon(icon)),
+            const SizedBox(height: 2),
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
       ),
     ),
   );

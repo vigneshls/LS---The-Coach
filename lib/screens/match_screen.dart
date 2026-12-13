@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../match_controller.dart';
 import '../session.dart';
+import '../sfx.dart';
+import '../view/depth.dart';
 import '../view/ground_view.dart';
 import '../view/scene.dart';
 import 'field_editor.dart';
@@ -67,10 +69,17 @@ class _MatchScreenState extends State<MatchScreen> {
   @override
   void initState() {
     super.initState();
+    Sfx.instance.crowd(true);
     SharedPreferences.getInstance().then((p) {
       final v = p.getBool(_viewKey);
       if (v != null && mounted && v != broadcast) setState(() => broadcast = v);
     });
+  }
+
+  @override
+  void dispose() {
+    Sfx.instance.crowd(false);
+    super.dispose();
   }
 
   void _toggleView() {
@@ -191,6 +200,15 @@ class _TopStrip extends StatelessWidget {
             builder: (_, _, _) => _ScoreBar(c: c),
           ),
         ),
+        ValueListenableBuilder<bool>(
+          valueListenable: Sfx.muted,
+          builder: (_, muted, _) => _RoundIcon(
+            key: const Key('sound_toggle'),
+            icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            label: muted ? 'OFF' : 'ON',
+            onTap: Sfx.toggleMuted,
+          ),
+        ),
         _RoundIcon(
           key: const Key('view_toggle'),
           icon: broadcast ? Icons.grid_view_rounded : Icons.videocam_rounded,
@@ -209,22 +227,26 @@ class _RoundIcon extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(12),
-    onTap: onTap,
-    child: SizedBox(
-      width: 46,
-      height: 50,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: Colors.white, size: 22),
-          if (label != null)
-            Text(
-              label!,
-              style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w900),
-            ),
-        ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 3),
+    child: Raised(
+      color: _panel,
+      radius: 12,
+      onTap: onTap,
+      child: SizedBox(
+        width: 40,
+        height: 44,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: Colors.white, size: 20),
+            if (label != null)
+              Text(
+                label!,
+                style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w900),
+              ),
+          ],
+        ),
       ),
     ),
   );
@@ -937,36 +959,32 @@ class _BigButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = gold ? _gold : (selected ? Colors.white : const Color(0xFF223A66));
     final fg = gold || selected ? _ink : Colors.white;
-    return Material(
+    return Raised(
       color: bg,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: SizedBox(
-          height: height,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[Icon(icon, color: fg, size: small ? 18 : 24), const SizedBox(width: 4)],
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: fg,
-                        fontWeight: FontWeight.w900,
-                        fontSize: small ? 12 : 15,
-                        letterSpacing: 0.5,
-                      ),
+      onTap: onTap,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[Icon(icon, color: fg, size: small ? 18 : 24), const SizedBox(width: 4)],
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: fg,
+                      fontWeight: FontWeight.w900,
+                      fontSize: small ? 12 : 15,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -2,8 +2,16 @@ name: Windows build
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the zip to, such as v0.6.1 (leave empty for none)
+        required: false
+        default: ''
   push:
     tags: ['v*']
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -25,3 +33,12 @@ jobs:
         with:
           name: LSTheCoach-windows
           path: LSTheCoach-windows.zip
+      - name: Attach the zip to the release
+        if: ${{ inputs.tag != '' || startsWith(github.ref, 'refs/tags/') }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag != '' && inputs.tag || github.ref_name }}
+        run: |
+          Copy-Item LSTheCoach-windows.zip "LSTheCoach-windows-$env:TAG.zip"
+          gh release upload $env:TAG "LSTheCoach-windows-$env:TAG.zip" --clobber --repo ${{ github.repository }}

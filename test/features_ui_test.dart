@@ -7,6 +7,7 @@ import 'package:cricket_coach/screens/match_screen.dart';
 import 'package:cricket_coach/session.dart';
 import 'package:cricket_coach/view/scene.dart';
 import 'package:cricket_engine/cricket_engine.dart';
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -184,6 +185,66 @@ void main() {
     await tester.tap(find.byKey(const Key('start_match')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('score')), findsOneWidget);
+  });
+
+  testWidgets('squad: hold and drag a row to reorder, drag or tap to swap a bench player in', (tester) async {
+    await big(tester);
+    await tester.pumpWidget(CoachApp(data: data));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('quick_match')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pick_team')));
+    await tester.pumpAndSettle();
+    final squad = data.squads('T20I').byNation['India']!;
+    final xi = pickXi(squad, formats['T20I']!.wicketCost);
+    final bench = squad.where((p) => !xi.contains(p)).toList();
+    String nameAt(int place) =>
+        (tester.widget<Text>(find.descendant(of: find.byType(ListTile).at(place), matching: find.byType(Text)).at(1)))
+            .data!;
+
+    // hold the opener's row (not the number) and drag it down
+    final first = find.byKey(Key('xi_${xi[0].id}'));
+    final rowHeight = tester.getSize(first).height;
+    final g = await tester.startGesture(tester.getCenter(first) + const Offset(40, 0));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    for (var k = 0; k < 10; k++) {
+      await g.moveBy(Offset(0, rowHeight * 2.2 / 10));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    // rows differ in height, so check the move, not the exact place
+    expect([for (var k = 1; k < 8; k++) nameAt(k)], contains(xi[0].name));
+    expect(nameAt(0), xi[1].name);
+
+    // hold a bench player and drop them on the number 11, just above the bench
+    final incoming = bench.first;
+    final target = find.byKey(Key('xi_${xi[10].id}'));
+    // a tall screen, so the XI and the bench both show without scrolling
+    tester.view.physicalSize = const Size(1080, 9000);
+    await tester.pumpAndSettle();
+    final from = tester.getCenter(find.byKey(Key('bench_${incoming.id}')));
+    final to = tester.getCenter(target);
+    final drag = await tester.startGesture(from);
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    for (var k = 0; k < 20; k++) {
+      await drag.moveBy((to - from) / 20);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.textContaining('Drop to replace with ${incoming.name}'), findsOneWidget);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('xi_${incoming.id}')), findsOneWidget);
+    expect(find.byKey(Key('xi_${xi[10].id}')), findsNothing);
+
+    // tap fallback: the swap button brings a bench player in for the one you pick
+    final second = bench[1];
+    await tester.tap(find.byKey(Key('swap_in_${second.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('swap_out_${xi[5].id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('xi_${second.id}')), findsOneWidget);
+    expect(find.byKey(Key('xi_${xi[5].id}')), findsNothing);
   });
 
   testWidgets('home: settings, records, editor', (tester) async {

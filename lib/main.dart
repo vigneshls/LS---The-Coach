@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'game_data.dart';
 import 'screens/home.dart';
 import 'sfx.dart';
+import 'view/depth.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized(); // audio needs Flutter ready before the first player
   Sfx.instance = AudioSfx();
+  Sfx.loadMuted();
   runApp(const CoachApp());
 }
 
@@ -21,7 +24,7 @@ class CoachApp extends StatelessWidget {
     return MaterialApp(
       title: 'LS the coach',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B6B3A)), useMaterial3: true),
+      theme: appTheme(),
       home: data != null
           ? HomeScreen(data: data!)
           : FutureBuilder<GameData>(

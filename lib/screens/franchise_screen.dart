@@ -150,7 +150,7 @@ class _AuctionScreenState extends State<AuctionScreen> {
                     TextButton(
                       key: const Key('auction_auto'),
                       onPressed: () => _act(a.autoFinish),
-                      child: const Text('C) Let the computer bid for you for the rest'),
+                      child: const Text('C) Computer bids for me'),
                     ),
                   ],
                 ),

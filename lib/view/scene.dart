@@ -138,7 +138,13 @@ class BallPlan {
     this.drs,
     this.skip = 0,
     this.waitText,
+    this.pitchLength = 0.5,
+    this.pitchLine = 0.2,
   });
+
+  /// Where the ball pitched, as the engine says: [pitchLength] 0 (yorker) to 1 (bouncer);
+  /// [pitchLine] -1 (down leg) to 1 (wide of off), 0 at the stumps.
+  final double pitchLength, pitchLine;
 
   /// Commentary while the third umpire is still checking, so the line does not give the verdict away.
   final String? waitText;
@@ -200,8 +206,20 @@ List<double> ballStarts(List<BallPlan> plans) {
   return out;
 }
 
-const double strikerY = 211, strikerX = 186;
-const double keeperY = 232, umpireY = 137, nonStrikerX = 190, nonStrikerY = 156;
+/// The striker takes guard at the popping crease, just off-side of middle stump, with the bat grounded
+/// in front of the stumps. The off side is +x.
+const double strikerY = 211.5, strikerX = 181.4;
+const double keeperY = 232, umpireY = 137, nonStrikerX = 183.4, nonStrikerY = 151.5;
+
+/// A point on the striker's bat: [s] of the way from the hands (0) to the toe (1), for a striker
+/// standing at ([x], [y]) with the bat at [angle] degrees (0: straight down in front of the stumps;
+/// negative swings it to the off side, positive to the leg side). World units, z is height.
+(double, double, double) batPoint(double x, double y, double angle, double s) {
+  final a = angle * math.pi / 180;
+  final hx = x - 0.4, hy = y, hz = 3.6;
+  final tx = hx - 3.6 * math.sin(a) * 0.6, ty = y - 1.2 * math.cos(a), tz = 3.6 - 3.4 * math.cos(a).abs();
+  return (hx + (tx - hx) * s, hy + (ty - hy) * s, hz + (tz - hz) * s);
+}
 
 double _rnd(int seed, int k) {
   final v = math.sin(seed * 12.9898 + k * 78.233) * 43758.5453;
@@ -246,7 +264,7 @@ BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false, Spots? 
     case 'bowled':
       (shot, tx, ty, label) = (Shot.bowled, 180, 215, 'BOWLED!');
     case 'lbw':
-      (shot, tx, ty, label) = (Shot.lbw, 186, 209, 'LBW!');
+      (shot, tx, ty, label) = (Shot.lbw, strikerX - 0.3, strikerY - 1, 'LBW!');
     case 'stumped':
       (shot, tx, ty, label) = (Shot.stumped, 180, keeperY, 'STUMPED!');
     case 'caught':
@@ -256,7 +274,7 @@ BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false, Spots? 
       (shot, tx, ty, label) = (Shot.runOut, catcher.$1, catcher.$2, 'RUN OUT!');
     default:
       if (e.extraType == 'wide') {
-        (shot, tx, ty, label) = (Shot.wide, 197, keeperY, e.total > 1 ? 'WIDE +${e.total}' : 'WIDE');
+        (shot, tx, ty, label) = (Shot.wide, 186.5, keeperY, e.total > 1 ? 'WIDE +${e.total}' : 'WIDE');
       } else if (e.extraType == 'bye') {
         (shot, tx, ty, label) = (Shot.bye, 180, keeperY, '${e.extras} BYE${e.extras == 1 ? '' : 'S'}');
       } else if (e.runsBatter == 6) {
@@ -266,7 +284,7 @@ BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false, Spots? 
         final b = toBoundary(171);
         (shot, tx, ty, label) = (Shot.four, b.$1, b.$2, 'FOUR!');
       } else if (e.runsBatter == 0) {
-        (shot, tx, ty, label) = (Shot.dot, 182 + 6 * _rnd(seed, 3), 190, 'DOT BALL');
+        (shot, tx, ty, label) = (Shot.dot, 179 + 4 * _rnd(seed, 3), 196, 'DOT BALL');
       } else {
         final p = fromStriker(e.runsBatter == 1 ? 55 + 25 * _rnd(seed, 4) : 110 + 30 * _rnd(seed, 4));
         (shot, tx, ty) = (Shot.run, p.$1, p.$2);
@@ -274,7 +292,20 @@ BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false, Spots? 
       }
       if (e.extraType == 'noball') label = 'NO BALL · $label';
   }
-  return BallPlan(shot, tx, ty, peak, chip, label, e.text, e.total, e.wicket.isNotEmpty, e.legal);
+  return BallPlan(
+    shot,
+    tx,
+    ty,
+    peak,
+    chip,
+    label,
+    e.text,
+    e.total,
+    e.wicket.isNotEmpty,
+    e.legal,
+    pitchLength: e.length,
+    pitchLine: e.line,
+  );
 }
 
 /// A ball with an appeal for lbw or caught behind: the umpire's call, then the review if there was one.
@@ -288,7 +319,7 @@ BallPlan _appealPlan(BallEvent e, Review r, int seed, bool resumed) {
   } else {
     shot = out ? Shot.caught : Shot.dot;
   }
-  final (tx, ty) = lbw ? (186.0, 209.0) : (180.0 + 2 * _rnd(seed, 3), keeperY);
+  final (tx, ty) = lbw ? (strikerX - 0.3, strikerY - 1) : (180.0 + 2 * _rnd(seed, 3), keeperY);
   final String label;
   if (!r.resolved) {
     label = r.umpireOut ? 'GIVEN OUT · REVIEW?' : 'NOT OUT · REVIEW?';
@@ -312,6 +343,8 @@ BallPlan _appealPlan(BallEvent e, Review r, int seed, bool resumed) {
     drs: r.reviewed ? Drs(r.umpireText, '${r.reviewedBy} review', r.checks, r.verdict, r.finalOut) : null,
     skip: resumed ? labelStart - 0.05 : 0,
     waitText: r.reviewed ? '${e.text.split('. ').first}. ${r.reviewedBy} review: the third umpire is checking.' : null,
+    pitchLength: e.length,
+    pitchLine: e.line,
   );
 }
 
@@ -383,8 +416,8 @@ Frame frameAt(
   for (var k = 0; k < plans.length; k++) {
     if (k < i || (k == i && local >= labelStart)) done++;
   }
-  // release point, bounce and arrival at the striker
-  const rx = 177.0, ry = 147.0, rh = 9.0;
+  // release point: the bowler's hand, straight overhead at the bowling crease, close to the stumps
+  const rx = 177.8, ry = 146.5, rh = 7.6;
   var bw = (rx, ry, rh);
   (double, double, double)? trail;
   var ballOn = false;
@@ -414,32 +447,43 @@ Frame frameAt(
     final hits = !(b.shot == Shot.wide || b.shot == Shot.bye || b.shot == Shot.bowled || b.shot == Shot.stumped);
     // the bat swings towards where the ball is hit: left of screen is negative x
     final dir = math.atan2(b.tx - strikerX, -(b.ty - strikerY)) * 180 / math.pi;
-    var swingTo = (b.shot == Shot.dot || b.shot == Shot.lbw) ? -10.0 : -dir.clamp(-150.0, 150.0);
+    var swingTo = b.shot == Shot.dot ? -10.0 : -dir.clamp(-150.0, 150.0);
+    if (b.shot == Shot.lbw) swingTo = -50; // plays across the line and misses
     if (!hits) swingTo = -60;
-    final endX = b.shot == Shot.wide ? 194.0 : (b.shot == Shot.bowled ? 180.0 : strikerX - 1);
-    final endY = b.shot == Shot.bowled ? 214.0 : strikerY - 3;
+    // where the ball pitches, from the engine's line and length, straight down the strip
+    final pitchY = 207 - 30 * _clamp(b.pitchLength);
+    final pitchX = b.shot == Shot.wide ? 184.6 : 180 + 2.2 * b.pitchLine.clamp(-1.0, 1.0);
+    // where it reaches the striker: the middle of the bat, the pad, the stumps, or past the bat
+    final (endX, endY, endZ) = switch (b.shot) {
+      Shot.bowled => (180.0, 214.6, 1.3),
+      Shot.lbw => (strikerX - 0.3, strikerY - 1, 1.2),
+      Shot.wide => (186.4, strikerY - 1, 2.6),
+      Shot.bye => (179.0, strikerY - 0.5, 1.2),
+      Shot.stumped => (182.8, strikerY - 1, 2.0),
+      _ => batPoint(strikerX, strikerY, swingTo, 0.72),
+    };
     if (local < shotStart) {
       final p = local / shotStart;
       final runP = _clamp(p / 0.55);
       bowlerY = _lerp(130, 146, runP);
-      bowlerX = _lerp(172, 175.5, runP);
+      bowlerX = _lerp(173, rx, runP);
       run = p * 9;
-      armA = 360 * _clamp((p - 0.45) / 0.22);
+      armA = 360 * _clamp((p - 0.40) / 0.22);
       final q = _clamp((p - 0.62) / 0.38);
       ballOn = p > 0.62;
-      if (q < 0.65) {
-        final u = q / 0.65;
-        final bx = b.shot == Shot.wide ? 191.0 : 183.0;
-        bw = (_lerp(rx, bx, u), _lerp(ry, 190, u), _lerp(rh, 0, u * u));
+      // the ball travels at an even pace down the pitch, so it bounces when it reaches its length
+      final f = ((pitchY - ry) / (endY - ry)).clamp(0.2, 0.95);
+      if (q < f) {
+        final u = q / f;
+        bw = (_lerp(rx, pitchX, u), _lerp(ry, pitchY, u), _lerp(rh, 0, u * u));
       } else {
-        final u = (q - 0.65) / 0.35;
-        final bx = b.shot == Shot.wide ? 191.0 : 183.0;
-        bw = (_lerp(bx, endX, u), _lerp(190, endY, u), (b.shot == Shot.bowled ? 1.5 : 3.5) * u);
+        final u = (q - f) / (1 - f);
+        bw = (_lerp(pitchX, endX, u), _lerp(pitchY, endY, u), endZ * (1 - (1 - u) * (1 - u)));
       }
       batA = p > 0.86 ? _lerp(25, swingTo, _ease(_clamp((p - 0.86) / 0.14))) : _lerp(25, 70, _clamp((p - 0.55) / 0.3));
     } else if (local < labelStart) {
       bowlerY = 150;
-      bowlerX = 175.5;
+      bowlerX = rx;
       armA = 360;
       batA = swingTo;
       ballOn = true;
@@ -448,9 +492,9 @@ Frame frameAt(
         bw = (180, 216, 1);
         tilt = 30 * _clamp((local - shotStart) / 0.2);
       } else if (b.shot == Shot.lbw) {
-        bw = (_lerp(endX, 183, q), _lerp(endY, 200, q), 0);
+        bw = (_lerp(endX, strikerX + 0.4, q), _lerp(endY, 205, q), endZ * (1 - q));
       } else {
-        double hAt(double qq) => b.peak > 0 ? 3.5 + b.peak * math.sin(math.pi * qq) : 3.5 * (1 - qq);
+        double hAt(double qq) => b.peak > 0 ? endZ + b.peak * math.sin(math.pi * qq) : endZ * (1 - qq);
         bw = (_lerp(endX, b.tx, q), _lerp(endY, b.ty, q), hAt(q));
         final q0 = math.max(0.0, q - 0.18);
         if (hits) trail = (_lerp(endX, b.tx, q0), _lerp(endY, b.ty, q0), hAt(q0));
@@ -459,11 +503,11 @@ Frame frameAt(
       pullBack(b, _ease(_clamp((local - shotStart) / 0.8)));
     } else {
       bowlerY = 152;
-      bowlerX = 175.5;
+      bowlerX = rx;
       armA = 360;
       batA = _lerp(swingTo, 25, _clamp((local - labelStart) / 0.5));
       ballOn = b.shot == Shot.dot || b.shot == Shot.run || b.shot == Shot.lbw;
-      bw = b.shot == Shot.lbw ? (183, 200, 0) : (b.tx, b.ty, 0);
+      bw = b.shot == Shot.lbw ? (strikerX + 0.4, 205, 0) : (b.tx, b.ty, 0);
       if (b.shot == Shot.bowled || b.shot == Shot.stumped) tilt = 30;
       label = b.label;
       labelShot = b.shot;

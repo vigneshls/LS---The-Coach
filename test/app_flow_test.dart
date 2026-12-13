@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cricket_coach/game_data.dart';
 import 'package:cricket_coach/main.dart';
 import 'package:cricket_coach/session.dart';
+import 'package:cricket_coach/view/depth.dart';
 import 'package:cricket_engine/cricket_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -112,7 +113,7 @@ void main() {
     // one bowler at both ends is not allowed
     await tester.tap(find.byKey(const Key('spell_0_b')));
     await tester.pumpAndSettle();
-    final first = (tester.widget(find.byKey(const Key('spell_0_a'))) as InkWell);
+    final first = (tester.widget(find.byKey(const Key('spell_0_a'))) as Raised);
     expect(first, isNotNull);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
@@ -144,7 +145,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('quick_match')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Test (5 days)'));
+    await tester.tap(find.text('Test'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pick_team')));
     await tester.pumpAndSettle();

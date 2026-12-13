@@ -1,6 +1,8 @@
 import 'package:cricket_engine/cricket_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../view/section.dart';
+
 import '../game_data.dart';
 import '../session.dart';
 import 'squad.dart';
@@ -25,13 +27,20 @@ class _SetupScreenState extends State<SetupScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('Format'),
-          const SizedBox(height: 8),
+          SectionHeader(
+            'Format',
+            hint: switch (format) {
+              'ODI' => '50 overs a side',
+              'Test' => 'Two innings each, up to 5 days',
+              _ => '20 overs a side',
+            },
+            padding: const EdgeInsets.only(bottom: 8),
+          ),
           SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'T20I', label: Text('T20 (20 overs)')),
-              ButtonSegment(value: 'ODI', label: Text('ODI (50 overs)')),
-              ButtonSegment(value: 'Test', label: Text('Test (5 days)')),
+              ButtonSegment(value: 'T20I', label: Text('T20')),
+              ButtonSegment(value: 'ODI', label: Text('ODI')),
+              ButtonSegment(value: 'Test', label: Text('Test')),
             ],
             selected: {format},
             onSelectionChanged: (s) => setState(() => format = s.first),

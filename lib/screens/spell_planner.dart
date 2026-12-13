@@ -2,6 +2,7 @@ import 'package:cricket_engine/cricket_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../match_controller.dart';
+import '../view/depth.dart';
 
 const _panel = Color(0xFF13233F);
 const _card = Color(0xFF1B2F55);
@@ -319,30 +320,27 @@ class _SpellCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget who(String id, bool isFirst) => Expanded(
-      child: Material(
+      child: Raised(
+        key: Key('spell_${index}_${isFirst ? 'a' : 'b'}'),
         color: const Color(0xFF223A66),
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          key: Key('spell_${index}_${isFirst ? 'a' : 'b'}'),
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => onPick(isFirst),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-            child: Column(
-              children: [
-                Text(
-                  isFirst ? 'FIRST END' : 'OTHER END',
-                  style: const TextStyle(color: _soft, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  name(id),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
-                ),
-              ],
-            ),
+        radius: 10,
+        onTap: () => onPick(isFirst),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+          child: Column(
+            children: [
+              Text(
+                isFirst ? 'FIRST END' : 'OTHER END',
+                style: const TextStyle(color: _soft, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                name(id),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+              ),
+            ],
           ),
         ),
       ),
