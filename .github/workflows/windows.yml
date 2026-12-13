@@ -1,0 +1,25 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Zip the game
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath LSTheCoach-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LSTheCoach-windows
+          path: LSTheCoach-windows.zip
