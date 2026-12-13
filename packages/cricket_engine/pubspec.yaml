@@ -1,0 +1,22 @@
+name: cricket_engine
+description: Ball-by-ball cricket match engine for the cricket coach game (T20I and ODI).
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.3
+
+# Add regular dependencies here.
+dependencies:
+  # path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
+
+# Bundled into the Flutter app as package assets (packages/cricket_engine/assets/...).
+flutter:
+  assets:
+    - assets/player_pack.json
+    - assets/base_rates.json
+    - assets/calibration.json

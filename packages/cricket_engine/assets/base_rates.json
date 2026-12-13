@@ -1,0 +1,666 @@
+{
+ "source": "Cricsheet, ODC-By 1.0",
+ "since": "2021-01-01",
+ "formats": {
+  "T20I": {
+   "matches": 558,
+   "phase_rates": {
+    "powerplay": {
+     "legal_balls": 39295,
+     "p": {
+      "0": 0.42825,
+      "1": 0.26741,
+      "2": 0.04988,
+      "3": 0.00641,
+      "4": 0.1487,
+      "6": 0.05036,
+      "wicket": 0.04774,
+      "run_out": 0.00125
+     },
+     "wide_per_ball": 0.03555,
+     "noball_per_ball": 0.00435,
+     "bye_runs_per_ball": 0.03123
+    },
+    "middle": {
+     "legal_balls": 56516,
+     "p": {
+      "0": 0.28503,
+      "1": 0.44626,
+      "2": 0.07221,
+      "3": 0.0028,
+      "4": 0.08851,
+      "6": 0.05531,
+      "wicket": 0.04806,
+      "run_out": 0.00182
+     },
+     "wide_per_ball": 0.0321,
+     "noball_per_ball": 0.00294,
+     "bye_runs_per_ball": 0.01886
+    },
+    "death": {
+     "legal_balls": 25614,
+     "p": {
+      "0": 0.25131,
+      "1": 0.36691,
+      "2": 0.09487,
+      "3": 0.00371,
+      "4": 0.11388,
+      "6": 0.07925,
+      "wicket": 0.08179,
+      "run_out": 0.00828
+     },
+     "wide_per_ball": 0.05247,
+     "noball_per_ball": 0.00761,
+     "bye_runs_per_ball": 0.03104
+    }
+   },
+   "first_innings": {
+    "count": 522,
+    "mean": 169.1,
+    "sd": 37.7,
+    "p10": 124,
+    "p90": 215,
+    "mean_wickets": 6.78,
+    "all_out_pct": 13.4,
+    "phase_mean_runs": {
+     "powerplay": 48.4,
+     "middle": 72.4,
+     "death": 48.3
+    }
+   },
+   "chasing_win_pct": 50.0,
+   "state_rates": {
+    "1|death|0-1": {
+     "legal_balls": 228,
+     "runs_per_ball": 1.7719,
+     "wickets_per_ball": 0.10965,
+     "run_outs_per_ball": 0.00439
+    },
+    "1|death|2-3": {
+     "legal_balls": 2581,
+     "runs_per_ball": 1.9678,
+     "wickets_per_ball": 0.07788,
+     "run_outs_per_ball": 0.00504
+    },
+    "1|death|4-5": {
+     "legal_balls": 6657,
+     "runs_per_ball": 1.718,
+     "wickets_per_ball": 0.07361,
+     "run_outs_per_ball": 0.00736
+    },
+    "1|death|6-7": {
+     "legal_balls": 4278,
+     "runs_per_ball": 1.5079,
+     "wickets_per_ball": 0.08485,
+     "run_outs_per_ball": 0.01332
+    },
+    "1|death|8-9": {
+     "legal_balls": 1562,
+     "runs_per_ball": 1.3195,
+     "wickets_per_ball": 0.08771,
+     "run_outs_per_ball": 0.02625
+    },
+    "1|middle|0-1": {
+     "legal_balls": 6724,
+     "runs_per_ball": 1.5445,
+     "wickets_per_ball": 0.04551,
+     "run_outs_per_ball": 0.00119
+    },
+    "1|middle|2-3": {
+     "legal_balls": 13641,
+     "runs_per_ball": 1.3781,
+     "wickets_per_ball": 0.04802,
+     "run_outs_per_ball": 0.00169
+    },
+    "1|middle|4-5": {
+     "legal_balls": 7232,
+     "runs_per_ball": 1.1987,
+     "wickets_per_ball": 0.04079,
+     "run_outs_per_ball": 0.00194
+    },
+    "1|middle|6-7": {
+     "legal_balls": 1296,
+     "runs_per_ball": 1.0008,
+     "wickets_per_ball": 0.04707,
+     "run_outs_per_ball": 0.00463
+    },
+    "1|middle|8-9": {
+     "legal_balls": 133,
+     "runs_per_ball": 0.9925,
+     "wickets_per_ball": 0.11278,
+     "run_outs_per_ball": 0.00752
+    },
+    "1|powerplay|0-1": {
+     "legal_balls": 16014,
+     "runs_per_ball": 1.3958,
+     "wickets_per_ball": 0.04627,
+     "run_outs_per_ball": 0.00125
+    },
+    "1|powerplay|2-3": {
+     "legal_balls": 3668,
+     "runs_per_ball": 1.2271,
+     "wickets_per_ball": 0.04035,
+     "run_outs_per_ball": 0.00164
+    },
+    "1|powerplay|4-5": {
+     "legal_balls": 255,
+     "runs_per_ball": 0.949,
+     "wickets_per_ball": 0.01176,
+     "run_outs_per_ball": 0.00392
+    },
+    "2|death|0-1": {
+     "legal_balls": 231,
+     "runs_per_ball": 1.632,
+     "wickets_per_ball": 0.05195,
+     "run_outs_per_ball": 0.00433
+    },
+    "2|death|2-3": {
+     "legal_balls": 1466,
+     "runs_per_ball": 1.7326,
+     "wickets_per_ball": 0.06071,
+     "run_outs_per_ball": 0.0
+    },
+    "2|death|4-5": {
+     "legal_balls": 3205,
+     "runs_per_ball": 1.6312,
+     "wickets_per_ball": 0.07769,
+     "run_outs_per_ball": 0.00281
+    },
+    "2|death|6-7": {
+     "legal_balls": 2959,
+     "runs_per_ball": 1.5248,
+     "wickets_per_ball": 0.09936,
+     "run_outs_per_ball": 0.0071
+    },
+    "2|death|8-9": {
+     "legal_balls": 2375,
+     "runs_per_ball": 1.3255,
+     "wickets_per_ball": 0.09811,
+     "run_outs_per_ball": 0.01011
+    },
+    "2|middle|0-1": {
+     "legal_balls": 5589,
+     "runs_per_ball": 1.4439,
+     "wickets_per_ball": 0.04384,
+     "run_outs_per_ball": 0.00143
+    },
+    "2|middle|2-3": {
+     "legal_balls": 11196,
+     "runs_per_ball": 1.3706,
+     "wickets_per_ball": 0.04716,
+     "run_outs_per_ball": 0.0017
+    },
+    "2|middle|4-5": {
+     "legal_balls": 7004,
+     "runs_per_ball": 1.287,
+     "wickets_per_ball": 0.05311,
+     "run_outs_per_ball": 0.00214
+    },
+    "2|middle|6-7": {
+     "legal_balls": 2206,
+     "runs_per_ball": 1.1328,
+     "wickets_per_ball": 0.06664,
+     "run_outs_per_ball": 0.00272
+    },
+    "2|middle|8-9": {
+     "legal_balls": 482,
+     "runs_per_ball": 1.0768,
+     "wickets_per_ball": 0.06639,
+     "run_outs_per_ball": 0.00207
+    },
+    "2|powerplay|0-1": {
+     "legal_balls": 13984,
+     "runs_per_ball": 1.4012,
+     "wickets_per_ball": 0.04991,
+     "run_outs_per_ball": 0.00107
+    },
+    "2|powerplay|2-3": {
+     "legal_balls": 3883,
+     "runs_per_ball": 1.2748,
+     "wickets_per_ball": 0.04764,
+     "run_outs_per_ball": 0.00155
+    },
+    "2|powerplay|4-5": {
+     "legal_balls": 326,
+     "runs_per_ball": 1.181,
+     "wickets_per_ball": 0.03067,
+     "run_outs_per_ball": 0.00307
+    },
+    "2|powerplay|6-7": {
+     "legal_balls": 7,
+     "runs_per_ball": 0.2857,
+     "wickets_per_ball": 0.0,
+     "run_outs_per_ball": 0.0
+    }
+   },
+   "fixtures": {
+    "Australia|Bangladesh": 10,
+    "Australia|England": 12,
+    "Australia|India": 14,
+    "Australia|Ireland": 2,
+    "Australia|New Zealand": 13,
+    "Australia|Pakistan": 8,
+    "Australia|South Africa": 7,
+    "Australia|Sri Lanka": 11,
+    "Australia|West Indies": 16,
+    "Australia|Zimbabwe": 1,
+    "Bangladesh|England": 4,
+    "Bangladesh|India": 7,
+    "Bangladesh|Ireland": 6,
+    "Bangladesh|New Zealand": 15,
+    "Bangladesh|Pakistan": 15,
+    "Bangladesh|South Africa": 4,
+    "Bangladesh|Sri Lanka": 12,
+    "Bangladesh|West Indies": 10,
+    "Bangladesh|Zimbabwe": 15,
+    "England|India": 21,
+    "England|Ireland": 1,
+    "England|New Zealand": 10,
+    "England|Pakistan": 14,
+    "England|South Africa": 7,
+    "England|Sri Lanka": 12,
+    "England|West Indies": 21,
+    "India|Ireland": 7,
+    "India|New Zealand": 20,
+    "India|Pakistan": 10,
+    "India|South Africa": 21,
+    "India|Sri Lanka": 15,
+    "India|West Indies": 19,
+    "India|Zimbabwe": 10,
+    "Ireland|New Zealand": 4,
+    "Ireland|Pakistan": 4,
+    "Ireland|South Africa": 7,
+    "Ireland|Sri Lanka": 3,
+    "Ireland|West Indies": 2,
+    "Ireland|Zimbabwe": 15,
+    "New Zealand|Pakistan": 25,
+    "New Zealand|South Africa": 10,
+    "New Zealand|Sri Lanka": 10,
+    "New Zealand|West Indies": 9,
+    "New Zealand|Zimbabwe": 2,
+    "Pakistan|South Africa": 13,
+    "Pakistan|Sri Lanka": 12,
+    "Pakistan|West Indies": 10,
+    "Pakistan|Zimbabwe": 9,
+    "South Africa|Sri Lanka": 5,
+    "South Africa|West Indies": 20,
+    "South Africa|Zimbabwe": 7,
+    "Sri Lanka|West Indies": 10,
+    "Sri Lanka|Zimbabwe": 9,
+    "West Indies|Zimbabwe": 2
+   }
+  },
+  "ODI": {
+   "matches": 392,
+   "phase_rates": {
+    "powerplay": {
+     "legal_balls": 46182,
+     "p": {
+      "0": 0.63735,
+      "1": 0.16396,
+      "2": 0.03813,
+      "3": 0.00808,
+      "4": 0.11206,
+      "6": 0.01433,
+      "wicket": 0.02551,
+      "run_out": 0.00058
+     },
+     "wide_per_ball": 0.03207,
+     "noball_per_ball": 0.00314,
+     "bye_runs_per_ball": 0.02035
+    },
+    "middle": {
+     "legal_balls": 125713,
+     "p": {
+      "0": 0.47661,
+      "1": 0.35937,
+      "2": 0.04665,
+      "3": 0.00346,
+      "4": 0.07102,
+      "6": 0.01816,
+      "wicket": 0.02382,
+      "run_out": 0.00091
+     },
+     "wide_per_ball": 0.01968,
+     "noball_per_ball": 0.00222,
+     "bye_runs_per_ball": 0.01209
+    },
+    "death": {
+     "legal_balls": 25455,
+     "p": {
+      "0": 0.33102,
+      "1": 0.39203,
+      "2": 0.07802,
+      "3": 0.00299,
+      "4": 0.09181,
+      "6": 0.04624,
+      "wicket": 0.05327,
+      "run_out": 0.00464
+     },
+     "wide_per_ball": 0.03756,
+     "noball_per_ball": 0.00471,
+     "bye_runs_per_ball": 0.02188
+    }
+   },
+   "first_innings": {
+    "count": 354,
+    "mean": 265.1,
+    "sd": 72.7,
+    "p10": 163,
+    "p90": 355,
+    "mean_wickets": 8.38,
+    "all_out_pct": 44.9,
+    "phase_mean_runs": {
+     "powerplay": 50.1,
+     "middle": 152.7,
+     "death": 62.4
+    }
+   },
+   "chasing_win_pct": 53.7,
+   "state_rates": {
+    "1|death|0-1": {
+     "legal_balls": 121,
+     "runs_per_ball": 1.6281,
+     "wickets_per_ball": 0.04132,
+     "run_outs_per_ball": 0.0
+    },
+    "1|death|2-3": {
+     "legal_balls": 1692,
+     "runs_per_ball": 1.6743,
+     "wickets_per_ball": 0.04905,
+     "run_outs_per_ball": 0.00118
+    },
+    "1|death|4-5": {
+     "legal_balls": 6130,
+     "runs_per_ball": 1.4271,
+     "wickets_per_ball": 0.04666,
+     "run_outs_per_ball": 0.00261
+    },
+    "1|death|6-7": {
+     "legal_balls": 5871,
+     "runs_per_ball": 1.2715,
+     "wickets_per_ball": 0.05774,
+     "run_outs_per_ball": 0.00613
+    },
+    "1|death|8-9": {
+     "legal_balls": 3348,
+     "runs_per_ball": 1.0618,
+     "wickets_per_ball": 0.07019,
+     "run_outs_per_ball": 0.01314
+    },
+    "1|middle|0-1": {
+     "legal_balls": 13286,
+     "runs_per_ball": 0.9758,
+     "wickets_per_ball": 0.0216,
+     "run_outs_per_ball": 0.00098
+    },
+    "1|middle|2-3": {
+     "legal_balls": 28078,
+     "runs_per_ball": 0.9103,
+     "wickets_per_ball": 0.01977,
+     "run_outs_per_ball": 0.00089
+    },
+    "1|middle|4-5": {
+     "legal_balls": 17802,
+     "runs_per_ball": 0.8414,
+     "wickets_per_ball": 0.02163,
+     "run_outs_per_ball": 0.0009
+    },
+    "1|middle|6-7": {
+     "legal_balls": 5900,
+     "runs_per_ball": 0.7466,
+     "wickets_per_ball": 0.03271,
+     "run_outs_per_ball": 0.00102
+    },
+    "1|middle|8-9": {
+     "legal_balls": 2382,
+     "runs_per_ball": 0.7347,
+     "wickets_per_ball": 0.04156,
+     "run_outs_per_ball": 0.00294
+    },
+    "1|powerplay|0-1": {
+     "legal_balls": 19399,
+     "runs_per_ball": 0.863,
+     "wickets_per_ball": 0.02397,
+     "run_outs_per_ball": 0.00057
+    },
+    "1|powerplay|2-3": {
+     "legal_balls": 3770,
+     "runs_per_ball": 0.683,
+     "wickets_per_ball": 0.02626,
+     "run_outs_per_ball": 0.0008
+    },
+    "1|powerplay|4-5": {
+     "legal_balls": 325,
+     "runs_per_ball": 0.7077,
+     "wickets_per_ball": 0.02462,
+     "run_outs_per_ball": 0.0
+    },
+    "1|powerplay|6-7": {
+     "legal_balls": 26,
+     "runs_per_ball": 0.7308,
+     "wickets_per_ball": 0.0,
+     "run_outs_per_ball": 0.0
+    },
+    "2|death|0-1": {
+     "legal_balls": 49,
+     "runs_per_ball": 1.2245,
+     "wickets_per_ball": 0.08163,
+     "run_outs_per_ball": 0.0
+    },
+    "2|death|2-3": {
+     "legal_balls": 1026,
+     "runs_per_ball": 1.2671,
+     "wickets_per_ball": 0.02729,
+     "run_outs_per_ball": 0.0
+    },
+    "2|death|4-5": {
+     "legal_balls": 2338,
+     "runs_per_ball": 1.2908,
+     "wickets_per_ball": 0.03464,
+     "run_outs_per_ball": 0.00086
+    },
+    "2|death|6-7": {
+     "legal_balls": 2381,
+     "runs_per_ball": 1.1571,
+     "wickets_per_ball": 0.05754,
+     "run_outs_per_ball": 0.00294
+    },
+    "2|death|8-9": {
+     "legal_balls": 2377,
+     "runs_per_ball": 1.0694,
+     "wickets_per_ball": 0.06563,
+     "run_outs_per_ball": 0.00547
+    },
+    "2|middle|0-1": {
+     "legal_balls": 10431,
+     "runs_per_ball": 0.9952,
+     "wickets_per_ball": 0.01956,
+     "run_outs_per_ball": 0.00067
+    },
+    "2|middle|2-3": {
+     "legal_balls": 19545,
+     "runs_per_ball": 0.8933,
+     "wickets_per_ball": 0.02103,
+     "run_outs_per_ball": 0.00092
+    },
+    "2|middle|4-5": {
+     "legal_balls": 14032,
+     "runs_per_ball": 0.8796,
+     "wickets_per_ball": 0.02416,
+     "run_outs_per_ball": 0.00078
+    },
+    "2|middle|6-7": {
+     "legal_balls": 5772,
+     "runs_per_ball": 0.8209,
+     "wickets_per_ball": 0.035,
+     "run_outs_per_ball": 0.00035
+    },
+    "2|middle|8-9": {
+     "legal_balls": 2228,
+     "runs_per_ball": 0.8838,
+     "wickets_per_ball": 0.04623,
+     "run_outs_per_ball": 0.0009
+    },
+    "2|powerplay|0-1": {
+     "legal_balls": 15295,
+     "runs_per_ball": 0.9386,
+     "wickets_per_ball": 0.02681,
+     "run_outs_per_ball": 0.00065
+    },
+    "2|powerplay|2-3": {
+     "legal_balls": 4132,
+     "runs_per_ball": 0.7907,
+     "wickets_per_ball": 0.02299,
+     "run_outs_per_ball": 0.0
+    },
+    "2|powerplay|4-5": {
+     "legal_balls": 292,
+     "runs_per_ball": 0.6849,
+     "wickets_per_ball": 0.03767,
+     "run_outs_per_ball": 0.0
+    },
+    "2|powerplay|6-7": {
+     "legal_balls": 3,
+     "runs_per_ball": 0.0,
+     "wickets_per_ball": 0.0,
+     "run_outs_per_ball": 0.0
+    }
+   },
+   "fixtures": {
+    "Australia|Bangladesh": 4,
+    "Australia|England": 13,
+    "Australia|India": 12,
+    "Australia|New Zealand": 4,
+    "Australia|Pakistan": 10,
+    "Australia|South Africa": 13,
+    "Australia|Sri Lanka": 8,
+    "Australia|West Indies": 6,
+    "Australia|Zimbabwe": 6,
+    "Bangladesh|England": 4,
+    "Bangladesh|India": 6,
+    "Bangladesh|Ireland": 6,
+    "Bangladesh|New Zealand": 14,
+    "Bangladesh|Pakistan": 5,
+    "Bangladesh|South Africa": 7,
+    "Bangladesh|Sri Lanka": 12,
+    "Bangladesh|West Indies": 12,
+    "Bangladesh|Zimbabwe": 10,
+    "England|India": 13,
+    "England|Ireland": 2,
+    "England|New Zealand": 8,
+    "England|Pakistan": 6,
+    "England|South Africa": 11,
+    "England|Sri Lanka": 12,
+    "England|West Indies": 9,
+    "India|New Zealand": 17,
+    "India|Pakistan": 4,
+    "India|South Africa": 13,
+    "India|Sri Lanka": 12,
+    "India|West Indies": 12,
+    "India|Zimbabwe": 3,
+    "Ireland|New Zealand": 3,
+    "Ireland|South Africa": 6,
+    "Ireland|Sri Lanka": 1,
+    "Ireland|West Indies": 6,
+    "Ireland|Zimbabwe": 12,
+    "New Zealand|Pakistan": 15,
+    "New Zealand|South Africa": 3,
+    "New Zealand|Sri Lanka": 9,
+    "New Zealand|West Indies": 11,
+    "Pakistan|South Africa": 11,
+    "Pakistan|Sri Lanka": 8,
+    "Pakistan|West Indies": 6,
+    "Pakistan|Zimbabwe": 3,
+    "South Africa|Sri Lanka": 4,
+    "South Africa|West Indies": 2,
+    "Sri Lanka|West Indies": 8,
+    "Sri Lanka|Zimbabwe": 9,
+    "West Indies|Zimbabwe": 1
+   }
+  },
+  "Test": {
+   "matches": 238,
+   "phases": "by over within innings: powerplay 0-19 (new ball), middle 20-79, death 80+",
+   "phase_rates": {
+    "powerplay": {
+     "legal_balls": 105593,
+     "p": {
+      "0": 0.73714,
+      "1": 0.1262,
+      "2": 0.03659,
+      "3": 0.01046,
+      "4": 0.06808,
+      "6": 0.00299,
+      "wicket": 0.01821,
+      "run_out": 0.00032
+     },
+     "wide_per_ball": 0.00166,
+     "noball_per_ball": 0.00729,
+     "bye_runs_per_ball": 0.02418
+    },
+    "middle": {
+     "legal_balls": 239618,
+     "p": {
+      "0": 0.70284,
+      "1": 0.17137,
+      "2": 0.03525,
+      "3": 0.0077,
+      "4": 0.05902,
+      "6": 0.00585,
+      "wicket": 0.01756,
+      "run_out": 0.00042
+     },
+     "wide_per_ball": 0.00228,
+     "noball_per_ball": 0.00626,
+     "bye_runs_per_ball": 0.01797
+    },
+    "death": {
+     "legal_balls": 75507,
+     "p": {
+      "0": 0.69055,
+      "1": 0.17777,
+      "2": 0.03585,
+      "3": 0.00691,
+      "4": 0.05907,
+      "6": 0.00865,
+      "wicket": 0.02069,
+      "run_out": 0.00052
+     },
+     "wide_per_ball": 0.00275,
+     "noball_per_ball": 0.00474,
+     "bye_runs_per_ball": 0.01967
+    }
+   },
+   "innings": {
+    "1": {
+     "count": 238,
+     "mean": 320.3,
+     "mean_overs": 93.1
+    },
+    "2": {
+     "count": 228,
+     "mean": 311.4,
+     "mean_overs": 90.8
+    },
+    "3": {
+     "count": 222,
+     "mean": 239.4,
+     "mean_overs": 69.1
+    },
+    "4": {
+     "count": 82,
+     "mean": 203.1,
+     "mean_overs": 65.6
+    }
+   },
+   "results_pct": {
+    "draw": 13.0,
+    "win": 87.0
+   },
+   "mean_match_overs": 294.6,
+   "declarations": 112,
+   "follow_ons": 18
+  }
+ }
+}

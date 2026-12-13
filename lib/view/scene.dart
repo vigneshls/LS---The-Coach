@@ -1,0 +1,489 @@
+import 'dart:math' as math;
+import 'dart:ui' show Color;
+
+import 'package:cricket_engine/cricket_engine.dart';
+
+/// The match is drawn top-down in 2D. World units: the ground is a circle of radius 171 centred
+/// on (180, 180). The bowler runs in from small y towards the striker at y = 211.
+
+/// Original kit colours for each nation (plain colour pairs, no crests or logos).
+class Kit {
+  final Color shirt, pants, cap;
+  const Kit(this.shirt, this.pants, this.cap);
+}
+
+const Map<String, Kit> nationKits = {
+  'India': Kit(Color(0xFF2563EB), Color(0xFF1C3F8F), Color(0xFF0B1F45)),
+  'Australia': Kit(Color(0xFFF2C230), Color(0xFF1E6B3A), Color(0xFF1E6B3A)),
+  'England': Kit(Color(0xFF1E3A8A), Color(0xFF16245C), Color(0xFFB91C1C)),
+  'Pakistan': Kit(Color(0xFF15803D), Color(0xFF0F5A2B), Color(0xFF0B3D1E)),
+  'South Africa': Kit(Color(0xFF166534), Color(0xFFCA8A04), Color(0xFF14532D)),
+  'New Zealand': Kit(Color(0xFF1F2937), Color(0xFF111827), Color(0xFF0B0F17)),
+  'Sri Lanka': Kit(Color(0xFF1D4ED8), Color(0xFFEAB308), Color(0xFF1E3A8A)),
+  'West Indies': Kit(Color(0xFF7F1D1D), Color(0xFF5B1414), Color(0xFFCA8A04)),
+  'Bangladesh': Kit(Color(0xFF047857), Color(0xFFB91C1C), Color(0xFF064E3B)),
+  'Afghanistan': Kit(Color(0xFF2563EB), Color(0xFFDC2626), Color(0xFF111827)),
+  'Ireland': Kit(Color(0xFF22C55E), Color(0xFF166534), Color(0xFF14532D)),
+  'Zimbabwe': Kit(Color(0xFFDC2626), Color(0xFF14532D), Color(0xFFEAB308)),
+};
+
+const Map<String, String> nationCodes = {
+  'India': 'IND',
+  'Australia': 'AUS',
+  'England': 'ENG',
+  'Pakistan': 'PAK',
+  'South Africa': 'SA',
+  'New Zealand': 'NZ',
+  'Sri Lanka': 'SL',
+  'West Indies': 'WI',
+  'Bangladesh': 'BAN',
+  'Afghanistan': 'AFG',
+  'Ireland': 'IRE',
+  'Zimbabwe': 'ZIM',
+};
+
+String codeFor(String nation) => nationCodes[nation] ?? nation.substring(0, math.min(3, nation.length)).toUpperCase();
+
+const Kit umpireKit = Kit(Color(0xFF7DD3FC), Color(0xFF1F2937), Color(0xFFF8FAFC));
+
+Kit kitFor(String nation) => nationKits[nation] ?? const Kit(Color(0xFF64748B), Color(0xFF334155), Color(0xFF1E293B));
+
+/// Fielder spots (world units) for each preset, keeper excluded.
+const Map<FieldPreset, List<(double, double)>> fieldSpots = {
+  FieldPreset.attacking: [
+    (194, 236),
+    (203, 234),
+    (214, 229),
+    (232, 212),
+    (226, 158),
+    (204, 104),
+    (150, 104),
+    (156, 206),
+    (118, 302),
+  ],
+  FieldPreset.balanced: [
+    (196, 238),
+    (266, 200),
+    (252, 138),
+    (208, 88),
+    (152, 88),
+    (104, 148),
+    (96, 214),
+    (128, 312),
+    (252, 304),
+  ],
+  FieldPreset.defensive: [
+    (326, 200),
+    (304, 96),
+    (216, 60),
+    (144, 60),
+    (56, 104),
+    (36, 212),
+    (106, 334),
+    (262, 332),
+    (242, 150),
+  ],
+};
+
+enum Shot { dot, run, four, six, bowled, lbw, stumped, caught, runOut, wide, bye }
+
+/// How one ball from the engine is drawn: where the ball goes and what the label says.
+class BallPlan {
+  final Shot shot;
+  final double tx, ty, peak;
+  final String chip, label, text;
+  final int runs;
+  final bool wicket, legal;
+
+  /// A review shown on screen after the umpire's call, or null.
+  final Drs? drs;
+  const BallPlan(
+    this.shot,
+    this.tx,
+    this.ty,
+    this.peak,
+    this.chip,
+    this.label,
+    this.text,
+    this.runs,
+    this.wicket,
+    this.legal, {
+    this.drs,
+  });
+
+  /// Seconds this ball takes on screen, the review included.
+  double get seconds => ballSeconds + (drs == null ? 0 : drsSeconds);
+}
+
+/// A DRS review: who asked, what ball tracking showed, and the final call. The engine has already
+/// decided the ball, so the review always ends with the engine's result.
+class Drs {
+  final String umpire, reviewer;
+  final List<(String, String)> checks; // (what, result)
+  final String verdict;
+  final bool out;
+  const Drs(this.umpire, this.reviewer, this.checks, this.verdict, this.out);
+}
+
+/// How long a review holds the over: the umpire, the review, ball tracking, the verdict.
+const double drsSeconds = 4.2;
+
+/// Total seconds an over of [plans] takes on screen.
+double overSeconds(List<BallPlan> plans) => plans.fold(0.0, (a, p) => a + p.seconds);
+
+/// Which ball is on screen [t] seconds into the over, how far into it (as if there were no
+/// review), and how far through its review (0 to 1), if one is showing.
+(int, double, double?) ballAt(List<BallPlan> plans, double t) {
+  var start = 0.0;
+  for (var k = 0; k < plans.length; k++) {
+    final p = plans[k];
+    if (t < start + p.seconds) {
+      var local = t - start;
+      double? review;
+      if (p.drs != null && local >= labelStart) {
+        if (local < labelStart + drsSeconds) {
+          review = (local - labelStart) / drsSeconds;
+          local = labelStart - 0.001;
+        } else {
+          local -= drsSeconds;
+        }
+      }
+      return (k, local, review);
+    }
+    start += p.seconds;
+  }
+  return (plans.length, t - start, null);
+}
+
+/// Start time of each ball in an over, in seconds.
+List<double> ballStarts(List<BallPlan> plans) {
+  final out = <double>[];
+  var start = 0.0;
+  for (final p in plans) {
+    out.add(start);
+    start += p.seconds;
+  }
+  return out;
+}
+
+const double strikerY = 211, strikerX = 186;
+const double keeperY = 232, umpireY = 137, nonStrikerX = 190, nonStrikerY = 156;
+
+double _rnd(int seed, int k) {
+  final v = math.sin(seed * 12.9898 + k * 78.233) * 43758.5453;
+  return v - v.floorToDouble();
+}
+
+(double, double) _inside(double x, double y, double r) {
+  final dx = x - 180, dy = y - 180, d = math.sqrt(dx * dx + dy * dy);
+  if (d <= r) return (x, y);
+  return (180 + dx * r / d, 180 + dy * r / d);
+}
+
+BallPlan planBall(BallEvent e, FieldPreset field) {
+  final seed = e.innings * 1000 + e.over * 10 + e.ball;
+  final a = _rnd(seed, 1) * 2 * math.pi;
+  (double, double) fromStriker(double dist) =>
+      _inside(strikerX + dist * math.cos(a), strikerY + dist * math.sin(a), 160);
+  (double, double) toBoundary(double r) => (180 + r * math.cos(a), 180 + r * math.sin(a));
+  final spots = fieldSpots[field]!;
+  final catcher = spots[(seed * 7) % spots.length];
+
+  String chip;
+  if (e.wicket.isNotEmpty) {
+    chip = 'W';
+  } else if (e.extraType == 'wide') {
+    chip = 'Wd';
+  } else if (e.extraType == 'noball') {
+    chip = 'Nb';
+  } else {
+    chip = e.total == 0 ? '•' : '${e.total}';
+  }
+
+  Shot shot;
+  double tx, ty, peak = 0;
+  String label;
+  switch (e.wicket) {
+    case 'bowled':
+      (shot, tx, ty, label) = (Shot.bowled, 180, 215, 'BOWLED!');
+    case 'lbw':
+      (shot, tx, ty, label) = (Shot.lbw, 186, 209, 'LBW!');
+    case 'stumped':
+      (shot, tx, ty, label) = (Shot.stumped, 180, keeperY, 'STUMPED!');
+    case 'caught':
+      (shot, tx, ty, label) = (Shot.caught, catcher.$1, catcher.$2, 'CAUGHT!');
+      peak = 30 + 20 * _rnd(seed, 2);
+    case 'run out':
+      (shot, tx, ty, label) = (Shot.runOut, catcher.$1, catcher.$2, 'RUN OUT!');
+    default:
+      if (e.extraType == 'wide') {
+        (shot, tx, ty, label) = (Shot.wide, 197, keeperY, e.total > 1 ? 'WIDE +${e.total}' : 'WIDE');
+      } else if (e.extraType == 'bye') {
+        (shot, tx, ty, label) = (Shot.bye, 180, keeperY, '${e.extras} BYE${e.extras == 1 ? '' : 'S'}');
+      } else if (e.runsBatter == 6) {
+        final b = toBoundary(176);
+        (shot, tx, ty, peak, label) = (Shot.six, b.$1, b.$2, 60, 'SIX!');
+      } else if (e.runsBatter == 4) {
+        final b = toBoundary(171);
+        (shot, tx, ty, label) = (Shot.four, b.$1, b.$2, 'FOUR!');
+      } else if (e.runsBatter == 0) {
+        (shot, tx, ty, label) = (Shot.dot, 182 + 6 * _rnd(seed, 3), 190, 'DOT BALL');
+      } else {
+        final p = fromStriker(e.runsBatter == 1 ? 55 + 25 * _rnd(seed, 4) : 110 + 30 * _rnd(seed, 4));
+        (shot, tx, ty) = (Shot.run, p.$1, p.$2);
+        label = '${e.runsBatter} RUN${e.runsBatter == 1 ? '' : 'S'}';
+      }
+      if (e.extraType == 'noball') label = 'NO BALL · $label';
+  }
+  return BallPlan(
+    shot,
+    tx,
+    ty,
+    peak,
+    chip,
+    label,
+    e.text,
+    e.total,
+    e.wicket.isNotEmpty,
+    e.legal,
+    drs: _review(e, seed),
+  );
+}
+
+/// Some lbw decisions and a few appeals for lbw on dot balls go to DRS. The engine's result
+/// stands: an lbw stays out, a dot ball stays not out.
+Drs? _review(BallEvent e, int seed) {
+  if (e.wicket == 'lbw' && _rnd(seed, 11) < 0.6) {
+    final hit = _rnd(seed, 12);
+    return Drs(
+      'OUT',
+      '${e.batter} reviews',
+      [('Pitching', 'IN LINE'), ('Impact', 'IN LINE'), ('Wickets', hit < 0.3 ? "UMPIRE'S CALL" : 'HITTING')],
+      hit < 0.3 ? "OUT · UMPIRE'S CALL" : 'OUT',
+      true,
+    );
+  }
+  if (e.wicket.isEmpty && e.legal && e.total == 0 && e.extraType.isEmpty && _rnd(seed, 13) < 0.045) {
+    final why = _rnd(seed, 14);
+    final checks = why < 0.35
+        ? [('Pitching', 'OUTSIDE LEG')]
+        : why < 0.7
+        ? [('Pitching', 'IN LINE'), ('Impact', 'OUTSIDE OFF')]
+        : [('Pitching', 'IN LINE'), ('Impact', 'IN LINE'), ('Wickets', 'MISSING')];
+    return Drs('NOT OUT', 'Fielding side review', checks, 'NOT OUT · REVIEW LOST', false);
+  }
+  return null;
+}
+
+/// Seconds each ball takes on screen: run-up and delivery, the shot, then the label.
+const double ballSeconds = 2.8, shotStart = 1.0, labelStart = 2.1;
+
+enum Role { fielder, keeper, striker, nonStriker, bowler, umpire }
+
+class Figure {
+  final double wx, wy;
+  final Kit kit;
+  final Role role;
+  final int id;
+  const Figure(this.wx, this.wy, this.kit, this.role, [this.id = 0]);
+}
+
+/// Everything the painter needs for one frame.
+class Frame {
+  final List<Figure> figures;
+  final double armAngle, batAngle, stumpsTilt, runPhase;
+  final (double, double, double) ball;
+  final (double, double, double)? trail;
+  final bool ballOn;
+  final String? label;
+  final Shot? labelShot;
+  final int ballsDone;
+  final String commentary;
+
+  /// The broadcast camera pulls back after a big hit: [zoom] below 1 shows more of the ground,
+  /// centred on the ground point [focus].
+  final double zoom;
+  final (double, double, double) focus;
+  const Frame(
+    this.figures,
+    this.armAngle,
+    this.batAngle,
+    this.stumpsTilt,
+    this.runPhase,
+    this.ball,
+    this.trail,
+    this.ballOn,
+    this.label,
+    this.labelShot,
+    this.ballsDone,
+    this.commentary, {
+    this.zoom = 1,
+    this.focus = (strikerX, strikerY, 0),
+  });
+}
+
+double _lerp(double a, double b, double p) => a + (b - a) * p;
+double _ease(double p) => 1 - (1 - p) * (1 - p);
+double _clamp(double p) => p < 0 ? 0 : (p > 1 ? 1 : p);
+
+/// Works out the frame [t] seconds into an over of [plans], with fielders [glide] of the way
+/// from [fromField] to [toField].
+Frame frameAt(
+  List<BallPlan> plans,
+  double t,
+  FieldPreset fromField,
+  FieldPreset toField,
+  double glide,
+  Kit batting,
+  Kit bowling,
+  String idleText,
+) {
+  final (i, local, _) = ballAt(plans, t);
+  var done = 0;
+  for (var k = 0; k < plans.length; k++) {
+    if (k < i || (k == i && local >= labelStart)) done++;
+  }
+  // release point, bounce and arrival at the striker
+  const rx = 177.0, ry = 147.0, rh = 9.0;
+  var bw = (rx, ry, rh);
+  (double, double, double)? trail;
+  var ballOn = false;
+  double bowlerX = 173, bowlerY = 130, armA = 0, batA = 25, tilt = 0, run = 0;
+  String? label;
+  Shot? labelShot;
+  var comm = idleText;
+  var zoom = 1.0;
+  var focus = (strikerX, strikerY, 0.0);
+  void pullBack(BallPlan b, double q) {
+    final target = switch (b.shot) {
+      Shot.six => 0.42,
+      Shot.four => 0.45,
+      Shot.caught || Shot.runOut => 0.55,
+      Shot.run => b.runs >= 2 ? 0.55 : 0.72,
+      _ => 1.0,
+    };
+    if (target == 1.0) return;
+    zoom = _lerp(1, target, q);
+    final fy = math.max(bw.$2, 120.0);
+    focus = (_lerp(strikerX, bw.$1, 0.85 * q), _lerp(strikerY, fy, 0.85 * q), bw.$3 * 0.8 * q);
+  }
+
+  if (i < plans.length) {
+    final b = plans[i];
+    comm = b.text;
+    final hits = !(b.shot == Shot.wide || b.shot == Shot.bye || b.shot == Shot.bowled || b.shot == Shot.stumped);
+    // the bat swings towards where the ball is hit: left of screen is negative x
+    final dir = math.atan2(b.tx - strikerX, -(b.ty - strikerY)) * 180 / math.pi;
+    var swingTo = (b.shot == Shot.dot || b.shot == Shot.lbw) ? -10.0 : -dir.clamp(-150.0, 150.0);
+    if (!hits) swingTo = -60;
+    final endX = b.shot == Shot.wide ? 194.0 : (b.shot == Shot.bowled ? 180.0 : strikerX - 1);
+    final endY = b.shot == Shot.bowled ? 214.0 : strikerY - 3;
+    if (local < shotStart) {
+      final p = local / shotStart;
+      final runP = _clamp(p / 0.55);
+      bowlerY = _lerp(130, 146, runP);
+      bowlerX = _lerp(172, 175.5, runP);
+      run = p * 9;
+      armA = 360 * _clamp((p - 0.45) / 0.22);
+      final q = _clamp((p - 0.62) / 0.38);
+      ballOn = p > 0.62;
+      if (q < 0.65) {
+        final u = q / 0.65;
+        final bx = b.shot == Shot.wide ? 191.0 : 183.0;
+        bw = (_lerp(rx, bx, u), _lerp(ry, 190, u), _lerp(rh, 0, u * u));
+      } else {
+        final u = (q - 0.65) / 0.35;
+        final bx = b.shot == Shot.wide ? 191.0 : 183.0;
+        bw = (_lerp(bx, endX, u), _lerp(190, endY, u), (b.shot == Shot.bowled ? 1.5 : 3.5) * u);
+      }
+      batA = p > 0.86 ? _lerp(25, swingTo, _ease(_clamp((p - 0.86) / 0.14))) : _lerp(25, 70, _clamp((p - 0.55) / 0.3));
+    } else if (local < labelStart) {
+      bowlerY = 150;
+      bowlerX = 175.5;
+      armA = 360;
+      batA = swingTo;
+      ballOn = true;
+      final q = _ease((local - shotStart) / (labelStart - shotStart));
+      if (b.shot == Shot.bowled) {
+        bw = (180, 216, 1);
+        tilt = 30 * _clamp((local - shotStart) / 0.2);
+      } else if (b.shot == Shot.lbw) {
+        bw = (_lerp(endX, 183, q), _lerp(endY, 200, q), 0);
+      } else {
+        double hAt(double qq) => b.peak > 0 ? 3.5 + b.peak * math.sin(math.pi * qq) : 3.5 * (1 - qq);
+        bw = (_lerp(endX, b.tx, q), _lerp(endY, b.ty, q), hAt(q));
+        final q0 = math.max(0.0, q - 0.18);
+        if (hits) trail = (_lerp(endX, b.tx, q0), _lerp(endY, b.ty, q0), hAt(q0));
+        if (b.shot == Shot.stumped) tilt = 30 * _clamp((local - shotStart - 0.5) / 0.2);
+      }
+      pullBack(b, _ease(_clamp((local - shotStart) / 0.8)));
+    } else {
+      bowlerY = 152;
+      bowlerX = 175.5;
+      armA = 360;
+      batA = _lerp(swingTo, 25, _clamp((local - labelStart) / 0.5));
+      ballOn = b.shot == Shot.dot || b.shot == Shot.run || b.shot == Shot.lbw;
+      bw = b.shot == Shot.lbw ? (183, 200, 0) : (b.tx, b.ty, 0);
+      if (b.shot == Shot.bowled || b.shot == Shot.stumped) tilt = 30;
+      label = b.label;
+      labelShot = b.shot;
+      pullBack(b, 1);
+    }
+  }
+
+  final g = _ease(_clamp(glide));
+  final from = fieldSpots[fromField]!, to = fieldSpots[toField]!;
+  final spots = [for (var j = 0; j < to.length; j++) (_lerp(from[j].$1, to[j].$1, g), _lerp(from[j].$2, to[j].$2, g))];
+  // the batters run between the wickets, and the nearest fielder goes after the ball
+  var (sx, sy, nx, ny) = (strikerX, strikerY, nonStrikerX, nonStrikerY);
+  if (i < plans.length && local >= shotStart) {
+    final b = plans[i];
+    final q = _clamp((local - shotStart) / (labelStart - shotStart));
+    if (b.shot == Shot.run || b.shot == Shot.runOut || (b.shot == Shot.bye && b.runs > 0)) {
+      final legs = b.shot == Shot.runOut ? 0.6 : b.runs.toDouble();
+      final d = q * legs,
+          m = d % 2,
+          tri = local >= labelStart && b.shot != Shot.runOut ? legs % 2 : (m < 1 ? m : 2 - m);
+      sy = _lerp(strikerY, nonStrikerY, tri);
+      sx = _lerp(strikerX, nonStrikerX, tri);
+      ny = _lerp(nonStrikerY, strikerY, tri);
+      nx = _lerp(nonStrikerX, strikerX, tri);
+    }
+    final chases = b.shot == Shot.run || b.shot == Shot.four || b.shot == Shot.caught || b.shot == Shot.runOut;
+    if (chases && spots.isNotEmpty) {
+      var best = 0;
+      double dist(int j) => math.pow(spots[j].$1 - b.tx, 2) + math.pow(spots[j].$2 - b.ty, 2).toDouble();
+      for (var j = 1; j < spots.length; j++) {
+        if (dist(j) < dist(best)) best = j;
+      }
+      final reach = b.shot == Shot.four ? 0.8 : 1.0;
+      final p = b.shot == Shot.caught ? _ease(q) : _ease(q) * reach;
+      spots[best] = (_lerp(spots[best].$1, b.tx, p), _lerp(spots[best].$2, b.ty, p));
+    }
+  }
+  final figures = <Figure>[
+    for (var j = 0; j < spots.length; j++) Figure(spots[j].$1, spots[j].$2, bowling, Role.fielder, j),
+    Figure(180, keeperY, bowling, Role.keeper, 9),
+    Figure(sx, sy, batting, Role.striker, 10),
+    Figure(nx, ny, batting, Role.nonStriker, 11),
+    Figure(bowlerX, bowlerY, bowling, Role.bowler, 12),
+    const Figure(181.5, umpireY, umpireKit, Role.umpire, 13),
+  ]..sort((a, b) => b.wy.compareTo(a.wy));
+
+  return Frame(
+    figures,
+    armA,
+    batA,
+    tilt,
+    run,
+    bw,
+    trail,
+    ballOn,
+    label,
+    labelShot,
+    done,
+    comm,
+    zoom: zoom,
+    focus: focus,
+  );
+}
