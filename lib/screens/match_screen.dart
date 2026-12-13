@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../match_controller.dart';
 import '../session.dart';
 import '../sfx.dart';
+import '../view/sound_panel.dart';
 import '../view/depth.dart';
 import '../view/ground_view.dart';
 import '../view/scene.dart';
@@ -206,7 +207,29 @@ class _TopStrip extends StatelessWidget {
             key: const Key('sound_toggle'),
             icon: muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
             label: muted ? 'OFF' : 'ON',
-            onTap: Sfx.toggleMuted,
+            onTap: () => showModalBottomSheet<void>(
+              context: context,
+              backgroundColor: _panel,
+              isScrollControlled: true,
+              builder: (context) => DarkSafeArea(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
+                        child: Text(
+                          'SOUND',
+                          style: TextStyle(color: _gold, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+                        ),
+                      ),
+                      SoundSwitches(dark: true),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
         _RoundIcon(
@@ -852,7 +875,7 @@ class _BowlingCalls extends StatelessWidget {
                 ),
                 subtitle: Text(
                   '${inn.bowlerOvers[p.id] ?? 0}$cap overs · ${inn.bowlerRuns[p.id] ?? 0} runs · '
-                  '${inn.bowlerWkts[p.id] ?? 0} wkts${i == 0 ? ' · suggested' : ''}'
+                  '${inn.bowlerWkts[p.id] ?? 0} ${inn.bowlerWkts[p.id] == 1 ? 'wkt' : 'wkts'}${i == 0 ? ' · suggested' : ''}'
                   '${c.spellOverOf(p) > 0 ? ' · spell over ${c.spellOverOf(p)}' : ''}'
                   '${c.isTired(p) ? ' · TIRED' : ''}',
                   style: TextStyle(color: c.isTired(p) ? const Color(0xFFFCA5A5) : _soft),
@@ -1114,14 +1137,22 @@ class _ScoreBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(
-                      '${codeFor(inn.batting)} $runs/$wkts',
-                      key: const Key('score'),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 18,
-                        height: 1.05,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${codeFor(inn.batting)} $runs/$wkts',
+                          key: const Key('score'),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                            height: 1.05,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

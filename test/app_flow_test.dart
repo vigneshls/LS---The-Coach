@@ -180,10 +180,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('sim_fixture')));
     await tester.pumpAndSettle();
+    // the result is in the fixtures list, which can sit below the season stats
     expect(
-      find.textContaining('won by').evaluate().isNotEmpty ||
-          find.textContaining('tied').evaluate().isNotEmpty ||
-          find.textContaining('No result').evaluate().isNotEmpty,
+      find.textContaining('won by', skipOffstage: false).evaluate().isNotEmpty ||
+          find.textContaining('tied', skipOffstage: false).evaluate().isNotEmpty ||
+          find.textContaining('No result', skipOffstage: false).evaluate().isNotEmpty,
       isTrue,
     );
 

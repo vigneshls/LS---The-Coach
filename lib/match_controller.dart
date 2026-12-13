@@ -468,7 +468,12 @@ class MatchController extends ChangeNotifier {
   /// Auto play: the computer coach makes your calls for [overs] overs, or to the end of the
   /// innings when [overs] is null. It stops early at the end of the innings or match.
   void autoPlay({int? overs}) {
-    if (tossPending) decideToss(true);
+    // anything waiting on you is decided the computer coach's way, as auto play means
+    if (tossPending) decideToss(ai.tossBatFirst(match));
+    for (var r = reviewDecision; r != null; r = reviewDecision) {
+      decideReview(r.aiWouldReview);
+    }
+    if (followOnDecision) decideFollowOn(ai.enforceFollowOn(match, match.firstInningsLead));
     if (finished || followOnDecision || reviewDecision != null) return;
     final n = inn.number;
     var played = 0;

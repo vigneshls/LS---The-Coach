@@ -98,7 +98,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
       Text('Most runs', style: t.textTheme.titleSmall, key: const Key('most_runs')),
       for (final l in runs)
         line(
-          '${l.name} (${l.team}) · ${l.runs} runs in ${l.innings} inns, SR '
+          '${l.name} (${l.team}) · ${l.runs} ${l.runs == 1 ? 'run' : 'runs'} in ${l.innings} inns, SR '
           '${l.balls == 0 ? '-' : (100 * l.runs / l.balls).toStringAsFixed(0)}${star(l)}',
           l,
         ),
@@ -106,7 +106,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
       Text('Most wickets', style: t.textTheme.titleSmall, key: const Key('most_wickets')),
       for (final l in wkts)
         line(
-          '${l.name} (${l.team}) · ${l.wickets} wkts for ${l.conceded}, econ '
+          '${l.name} (${l.team}) · ${l.wickets} ${l.wickets == 1 ? 'wkt' : 'wkts'} for ${l.conceded}, econ '
           '${l.overs == 0 ? '-' : (l.conceded / l.overs).toStringAsFixed(1)}${star(l)}',
           l,
         ),

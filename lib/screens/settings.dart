@@ -2,6 +2,7 @@ import 'package:cricket_engine/cricket_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game_data.dart';
+import '../view/sound_panel.dart';
 
 /// Difficulty, the guided first match, and resetting what the game remembers.
 class SettingsScreen extends StatefulWidget {
@@ -45,6 +46,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text(difficultyHints[p.difficulty]!, key: const Key('difficulty_hint'), style: t.bodySmall),
           const SizedBox(height: 4),
           Text('It applies from your next match.', style: t.bodySmall),
+          const Divider(height: 32),
+          Text('Sound', style: t.titleMedium),
+          const SoundSwitches(),
           const Divider(height: 32),
           ListTile(
             key: const Key('tutorial_reset'),

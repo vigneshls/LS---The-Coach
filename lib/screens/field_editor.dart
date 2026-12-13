@@ -47,75 +47,77 @@ class _FieldEditorState extends State<FieldEditor> {
     final size = MediaQuery.sizeOf(context);
     final side = (size.width - 24).clamp(220.0, size.height * 0.5);
     String pct(double x) => '${x >= 1 ? '+' : ''}${((x - 1) * 100).round()}%';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'PLACE YOUR FIELD',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${spots.length} of 9 placed · ${f.deepCount} deep (most ${c.isTest ? 9 : c.maxDeep} now) · '
-            '${f.legCount} on the leg side',
-            key: const Key('field_count'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: _soft, fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: SizedBox(
-              width: side,
-              height: side,
-              child: _Ground(spots: spots, onTap: _toggle),
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'PLACE YOUR FIELD',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            why ?? 'Wicket chance ${pct(w)}, runs ${pct(r)} against a balanced field.',
-            key: const Key('field_message'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: why == null ? _gold : const Color(0xFFFF8A80), fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'START FROM A READY FIELD',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xB3FFFFFF), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              for (final p in FieldPreset.values) ...[
-                if (p != FieldPreset.attacking) const SizedBox(width: 6),
-                Expanded(
-                  child: OutlinedButton(
-                    key: Key('field_start_${p.name}'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
-                    onPressed: () => setState(() => spots = List.of(presetSetup(p, c.isTest ? 9 : c.maxDeep).spots)),
-                    child: FittedBox(child: Text('${p.name[0].toUpperCase()}${p.name.substring(1)}')),
+            const SizedBox(height: 4),
+            Text(
+              '${spots.length} of 9 placed · ${f.deepCount} deep (most ${c.isTest ? 9 : c.maxDeep} now) · '
+              '${f.legCount} on the leg side',
+              key: const Key('field_count'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _soft, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: SizedBox(
+                width: side,
+                height: side,
+                child: _Ground(spots: spots, onTap: _toggle),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              why ?? 'Wicket chance ${pct(w)}, runs ${pct(r)} against a balanced field.',
+              key: const Key('field_message'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: why == null ? _gold : const Color(0xFFFF8A80), fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'START FROM A READY FIELD',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xB3FFFFFF), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (final p in FieldPreset.values) ...[
+                  if (p != FieldPreset.attacking) const SizedBox(width: 6),
+                  Expanded(
+                    child: OutlinedButton(
+                      key: Key('field_start_${p.name}'),
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                      onPressed: () => setState(() => spots = List.of(presetSetup(p, c.isTest ? 9 : c.maxDeep).spots)),
+                      child: FittedBox(child: Text('${p.name[0].toUpperCase()}${p.name.substring(1)}')),
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            key: const Key('field_use'),
-            style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _ink),
-            onPressed: why != null
-                ? null
-                : () {
-                    c.setCustomField(f);
-                    Navigator.pop(context);
-                  },
-            child: const Text('USE THIS FIELD', style: TextStyle(fontWeight: FontWeight.w900)),
-          ),
-        ],
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const Key('field_use'),
+              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _ink),
+              onPressed: why != null
+                  ? null
+                  : () {
+                      c.setCustomField(f);
+                      Navigator.pop(context);
+                    },
+              child: const Text('USE THIS FIELD', style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
       ),
     );
   }

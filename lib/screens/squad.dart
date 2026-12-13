@@ -157,9 +157,10 @@ class _SquadScreenState extends State<SquadScreen> {
         actions: [
           TextButton.icon(
             key: const Key('scout'),
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             onPressed: () => showScoutSheet(context, s, widget.format, widget.opponent),
             icon: const Icon(Icons.manage_search),
-            label: Text('Scout ${widget.opponent}'),
+            label: const Text('Scout'),
           ),
           const SizedBox(width: 6),
         ],

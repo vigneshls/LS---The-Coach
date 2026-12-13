@@ -42,9 +42,16 @@ class _EditorScreenState extends State<EditorScreen> {
               Expanded(
                 child: DropdownButtonFormField<String>(
                   key: const Key('editor_nation'),
+                  isExpanded: true,
                   initialValue: nation,
                   decoration: const InputDecoration(labelText: 'Team', border: OutlineInputBorder()),
-                  items: [for (final n in nations) DropdownMenuItem(value: n, child: Text(n))],
+                  items: [
+                    for (final n in nations)
+                      DropdownMenuItem(
+                        value: n,
+                        child: Text(n, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
                   onChanged: (v) => setState(() => nation = v!),
                 ),
               ),

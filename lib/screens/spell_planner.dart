@@ -355,11 +355,17 @@ class _SpellCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                'SPELL ${index + 1} · OVERS ${first + 1}–$last',
-                style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'SPELL ${index + 1} · OVERS ${first + 1}–$last',
+                    maxLines: 1,
+                    style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: 1),
+                  ),
+                ),
               ),
-              const Spacer(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
                 child: _Step(key: Key('spell_${index}_remove'), icon: Icons.close, size: 30, onTap: onRemove),

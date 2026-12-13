@@ -6,6 +6,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// tools/make_sfx.py; bounce, pad, catch and the crowd loop by the Windows build's make_sounds.py.
 enum Cue { bat, stumps, cheer, bigCheer, bounce, pad, catchBall }
 
+/// Sound groups each with its own on/off switch. There are no voices in the game, so Players is the
+/// ball on the pads and into a fielder's hands.
+enum SoundGroup { bat, ball, players, crowd }
+
+const Map<SoundGroup, String> soundGroupNames = {
+  SoundGroup.bat: 'Bat',
+  SoundGroup.ball: 'Ball',
+  SoundGroup.players: 'Players',
+  SoundGroup.crowd: 'Crowd',
+};
+
+const Map<SoundGroup, String> soundGroupHints = {
+  SoundGroup.bat: 'Bat on ball',
+  SoundGroup.ball: 'Ball bouncing and hitting the stumps',
+  SoundGroup.players: 'Ball on the pads and into a fielder\'s hands',
+  SoundGroup.crowd: 'Crowd murmur and cheers',
+};
+
+SoundGroup groupOf(Cue c) => switch (c) {
+  Cue.bat => SoundGroup.bat,
+  Cue.bounce || Cue.stumps => SoundGroup.ball,
+  Cue.pad || Cue.catchBall => SoundGroup.players,
+  Cue.cheer || Cue.bigCheer => SoundGroup.crowd,
+};
+
 /// Plays match sounds. The app sets [instance] to [AudioSfx] at start; tests keep the silent one.
 abstract class Sfx {
   static Sfx instance = const NoSfx();
@@ -14,10 +39,32 @@ abstract class Sfx {
   static final ValueNotifier<bool> muted = ValueNotifier(false);
   static const _mutedKey = 'sound_muted';
 
+  /// Each group's own switch, kept between runs. All sound off ([muted]) still silences everything.
+  static final Map<SoundGroup, ValueNotifier<bool>> groupOn = {
+    for (final g in SoundGroup.values) g: ValueNotifier(true),
+  };
+  static String _groupKey(SoundGroup g) => 'sound_${g.name}_on';
+
+  /// True when a cue may play now: all sound on and its group on.
+  static bool allows(Cue c) => !muted.value && groupOn[groupOf(c)]!.value;
+
   static Future<void> loadMuted() async {
     try {
-      muted.value = (await SharedPreferences.getInstance()).getBool(_mutedKey) ?? false;
+      final p = await SharedPreferences.getInstance();
+      muted.value = p.getBool(_mutedKey) ?? false;
+      for (final g in SoundGroup.values) {
+        groupOn[g]!.value = p.getBool(_groupKey(g)) ?? true;
+      }
     } catch (_) {}
+  }
+
+  static void setGroup(SoundGroup g, bool on) {
+    groupOn[g]!.value = on;
+    SharedPreferences.getInstance().then((p) => p.setBool(_groupKey(g), on)).catchError((Object _) => false);
+  }
+
+  static void setMuted(bool value) {
+    if (muted.value != value) toggleMuted();
   }
 
   static void toggleMuted() {
@@ -49,6 +96,9 @@ class NoSfx implements Sfx {
 class AudioSfx with WidgetsBindingObserver implements Sfx {
   AudioSfx() {
     Sfx.muted.addListener(_applyMute);
+    for (final n in Sfx.groupOn.values) {
+      n.addListener(_applyMute);
+    }
   }
 
   static const files = {
@@ -96,7 +146,7 @@ class AudioSfx with WidgetsBindingObserver implements Sfx {
 
   @override
   void play(Cue cue) {
-    if (Sfx.muted.value || _inBackground) return;
+    if (!Sfx.allows(cue) || _inBackground) return;
     _setUp().then((_) {
       final list = _playersFor(cue);
       final i = (_next[cue] ?? 0) % list.length;
@@ -114,7 +164,7 @@ class AudioSfx with WidgetsBindingObserver implements Sfx {
 
   Future<void> _applyCrowd() async {
     try {
-      final play = _screens > 0 && !Sfx.muted.value && !_inBackground;
+      final play = _screens > 0 && !Sfx.muted.value && Sfx.groupOn[SoundGroup.crowd]!.value && !_inBackground;
       if (!play) {
         await _crowd?.pause();
         return;
@@ -131,13 +181,12 @@ class AudioSfx with WidgetsBindingObserver implements Sfx {
   }
 
   void _applyMute() {
-    if (Sfx.muted.value) {
-      for (final list in _players.values) {
-        for (final p in list) {
-          p.stop().catchError((Object _) {});
-        }
+    _players.forEach((cue, list) {
+      if (Sfx.allows(cue)) return;
+      for (final p in list) {
+        p.stop().catchError((Object _) {});
       }
-    }
+    });
     _applyCrowd();
   }
 

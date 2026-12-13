@@ -264,6 +264,10 @@ class GameSession {
     final f = playToYourMatch();
     if (f == null) return;
     final m = makeMatch(k.format, f.a, f.b, f.seed).playAll();
+    // your auto-played match counts in your records and career stats, as a coached one does
+    data.profile.career.addMatch(m);
+    data.profile.development.noteAppearances(m.teams[k.you]!.map((p) => p.id));
+    data.profile.save();
     _afterMatch(k.format, m);
     k.record(f, FixtureResult.of(m));
     computerReplacements();
