@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cricket_engine/cricket_engine.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,8 +8,11 @@ import '../match_controller.dart';
 import '../session.dart';
 import '../view/ground_view.dart';
 import '../view/scene.dart';
+import 'field_editor.dart';
+import 'match_extras.dart';
 import 'saves.dart';
 import 'scorecard.dart';
+import 'spell_planner.dart';
 
 const aggressionLabels = {1: 'Defend', 2: 'Careful', 3: 'Normal', 4: 'Push on', 5: 'All-out attack'};
 const aggressionShort = {1: 'DEFEND', 2: 'CAREFUL', 3: 'NORMAL', 4: 'PUSH ON', 5: 'ATTACK'};
@@ -25,8 +30,11 @@ const _soft = Color(0xB3FFFFFF);
 /// The match: score at the top, the 2D ground in the middle, and every control in one panel at the
 /// bottom (calls, PLAY OVER, SIM INNINGS, plus Scorecard and Log tabs).
 class MatchScreen extends StatefulWidget {
-  const MatchScreen({super.key, required this.session});
+  const MatchScreen({super.key, required this.session, this.tutorial = false});
   final GameSession session;
+
+  /// Shows the guided first match's steps over the ground.
+  final bool tutorial;
 
   @override
   State<MatchScreen> createState() => _MatchScreenState();
@@ -37,6 +45,24 @@ class _MatchScreenState extends State<MatchScreen> {
   bool broadcast = true;
 
   MatchController get c => widget.session.match!;
+  int step = 0;
+  bool tutorialClosed = false;
+
+  bool get _tutorialOn => widget.tutorial && !tutorialClosed;
+  bool get _showConditions =>
+      !c.finished && c.match.innings.length == 1 && c.inn.legalBalls == 0 && c.inn.events.isEmpty;
+
+  void _nextStep() {
+    if (step + 1 >= tutorialSteps.length) return _endTutorial();
+    setState(() => step++);
+  }
+
+  void _endTutorial() {
+    setState(() => tutorialClosed = true);
+    final p = widget.session.data.profile;
+    p.tutorialDone = true;
+    p.save();
+  }
 
   @override
   void initState() {
@@ -65,6 +91,7 @@ class _MatchScreenState extends State<MatchScreen> {
                 child: GroundView(
                   events: c.lastOver,
                   field: c.shownField,
+                  spots: c.shownSpots,
                   batting: c.inn.batting,
                   bowling: c.inn.bowling,
                   redBall: c.isTest,
@@ -74,6 +101,8 @@ class _MatchScreenState extends State<MatchScreen> {
                   onBallsShown: (n) => c.shownBalls.value = n,
                   idleText: c.finished
                       ? c.match.result
+                      : c.tossPending
+                      ? 'You won the toss. Read the pitch, then bat or bowl.'
                       : c.followOnDecision
                       ? 'You lead by ${c.match.firstInningsLead}. Decide the follow-on below.'
                       : c.youBat
@@ -99,6 +128,26 @@ class _MatchScreenState extends State<MatchScreen> {
                   ),
                 ),
               ),
+              if (_showConditions || _tutorialOn)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 64, 10, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_tutorialOn) _TutorialBanner(step: step, onNext: _nextStep, onSkip: _endTutorial),
+                          if (_tutorialOn && _showConditions) const SizedBox(height: 6),
+                          if (_showConditions) ConditionsCard(c: c),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -137,7 +186,10 @@ class _TopStrip extends StatelessWidget {
       children: [
         _RoundIcon(key: const Key('back'), icon: Icons.arrow_back, onTap: onBack),
         Expanded(
-          child: ValueListenableBuilder<int>(valueListenable: c.shownBalls, builder: (_, _, _) => _ScoreBar(c: c)),
+          child: ValueListenableBuilder<int>(
+            valueListenable: c.shownBalls,
+            builder: (_, _, _) => _ScoreBar(c: c),
+          ),
         ),
         _RoundIcon(
           key: const Key('view_toggle'),
@@ -189,6 +241,34 @@ class _ThinBar extends StatelessWidget {
     final Widget row;
     if (c.finished) {
       row = _ResultBar(c: c, session: session);
+    } else if (c.tossPending) {
+      row = Row(
+        key: const Key('toss_prompt'),
+        children: [
+          Expanded(
+            child: _BigButton(
+              key: const Key('toss_bat'),
+              label: 'A) BAT FIRST',
+              icon: Icons.sports_cricket,
+              gold: true,
+              height: 44,
+              small: true,
+              onTap: () => c.decideToss(true),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _BigButton(
+              key: const Key('toss_bowl'),
+              label: 'B) BOWL FIRST',
+              icon: Icons.sports_baseball_outlined,
+              height: 44,
+              small: true,
+              onTap: () => c.decideToss(false),
+            ),
+          ),
+        ],
+      );
     } else if (c.reviewDecision != null) {
       final r = c.reviewDecision!;
       final left = c.yourReviewsLeft;
@@ -236,6 +316,35 @@ class _ThinBar extends StatelessWidget {
           );
         },
       );
+    } else if (c.planPrompt) {
+      row = Row(
+        key: const Key('plan_prompt'),
+        children: [
+          Expanded(
+            flex: 6,
+            child: _BigButton(
+              key: const Key('plan_open'),
+              label: 'A) PLAN SPELLS IN PAIRS',
+              icon: Icons.groups_2_outlined,
+              gold: true,
+              height: 44,
+              small: true,
+              onTap: () => showSpellPlanner(context, c),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 4,
+            child: _BigButton(
+              key: const Key('plan_skip'),
+              label: 'B) COMPUTER PICKS',
+              height: 44,
+              small: true,
+              onTap: () => c.setPlan(SpellPlan(c.inn.oversDone, const [])),
+            ),
+          ),
+        ],
+      );
     } else if (c.followOnDecision) {
       row = Row(
         children: [
@@ -264,7 +373,8 @@ class _ThinBar extends StatelessWidget {
     } else {
       final chip = c.youBat
           ? 'BAT: ${aggressionShort[c.aggression]}'
-          : '${(c.bowler?.name ?? 'Pick bowler').split(' ').last.toUpperCase()} · ${fieldLabels[c.field]!.toUpperCase()}';
+          : '${(c.bowler?.name ?? 'Pick bowler').split(' ').last.toUpperCase()} · '
+                '${c.customField != null ? 'CUSTOM' : fieldLabels[c.field]!.toUpperCase()}';
       row = Row(
         children: [
           Expanded(
@@ -323,6 +433,7 @@ class _ThinBar extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _panel,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
@@ -333,7 +444,7 @@ class _ThinBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: c.youBat ? 120 : 104,
+                  height: c.youBat ? 176 : math.min(390, MediaQuery.sizeOf(context).height * 0.6),
                   child: c.youBat ? _BattingCalls(c: c) : _BowlingCalls(c: c),
                 ),
                 const SizedBox(height: 8),
@@ -379,6 +490,14 @@ class _ThinBar extends StatelessWidget {
               Navigator.pop(context);
               _sheet(outer, _ScorecardTab(c: c));
             }),
+            tile('tab_commentary', Icons.chat_bubble_outline, 'Ball-by-ball commentary', () {
+              Navigator.pop(context);
+              _sheet(outer, CommentaryFeed(c: c));
+            }),
+            tile('tab_stats', Icons.radar, 'Wagon wheel and pitch map', () {
+              Navigator.pop(context);
+              _sheet(outer, ShotCharts(match: c.match), tall: true);
+            }),
             tile('tab_log', Icons.list_alt, 'Match log', () {
               Navigator.pop(context);
               _sheet(outer, _LogTab(c: c));
@@ -398,7 +517,7 @@ class _ThinBar extends StatelessWidget {
     );
   }
 
-  void _sheet(BuildContext context, Widget child) {
+  void _sheet(BuildContext context, Widget child, {bool tall = false}) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: _panel,
@@ -406,7 +525,7 @@ class _ThinBar extends StatelessWidget {
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-          child: SizedBox(height: MediaQuery.sizeOf(context).height * 0.5, child: child),
+          child: SizedBox(height: MediaQuery.sizeOf(context).height * (tall ? 0.72 : 0.5), child: child),
         ),
       ),
     );
@@ -501,13 +620,31 @@ class _BattingCalls extends StatelessWidget {
           ],
         ],
       ),
-      const Spacer(),
+      const SizedBox(height: 8),
       Text(
         '${aggressionLabels[c.aggression]}: ${_hint(c.aggression)}',
         textAlign: TextAlign.center,
         style: const TextStyle(color: _soft, fontSize: 12),
       ),
       const Spacer(),
+      _BigButton(
+        key: const Key('batter_calls'),
+        label: c.intents.isEmpty ? 'BATTER CALLS & ORDER' : 'BATTER CALLS (${c.intents.length} SET) & ORDER',
+        icon: Icons.person_outline,
+        height: 40,
+        small: true,
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          backgroundColor: _panel,
+          isScrollControlled: true,
+          builder: (context) => SafeArea(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.6,
+              child: BatterCalls(c: c),
+            ),
+          ),
+        ),
+      ),
     ],
   );
 
@@ -529,8 +666,9 @@ class _BowlingCalls extends StatelessWidget {
     final inn = c.inn;
     final b = c.bowler;
     final cap = c.isTest ? '' : '/${c.match.rules.bowlerCap}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      key: const Key('bowling_calls'),
+      padding: EdgeInsets.zero,
       children: [
         _BigButton(
           key: const Key('bowler_button'),
@@ -541,6 +679,24 @@ class _BowlingCalls extends StatelessWidget {
           onTap: () => _pickBowler(context, cap),
         ),
         const SizedBox(height: 8),
+        _BigButton(
+          key: const Key('spell_plan_button'),
+          label: _planLabel(),
+          icon: Icons.groups_2_outlined,
+          height: 40,
+          small: true,
+          onTap: () => showSpellPlanner(context, c),
+        ),
+        if (c.planNote != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              c.planNote!,
+              key: const Key('plan_note'),
+              style: const TextStyle(color: _soft, fontSize: 11),
+            ),
+          ),
+        const SizedBox(height: 8),
         Row(
           children: [
             for (final f in FieldPreset.values) ...[
@@ -549,7 +705,7 @@ class _BowlingCalls extends StatelessWidget {
                 child: _BigButton(
                   key: Key('field_${f.name}'),
                   label: fieldLabels[f]!.toUpperCase(),
-                  selected: c.field == f,
+                  selected: c.customField == null && c.field == f,
                   height: 44,
                   small: true,
                   onTap: () => c.setField(f),
@@ -558,9 +714,52 @@ class _BowlingCalls extends StatelessWidget {
             ],
           ],
         ),
-        const Spacer(),
+        const SizedBox(height: 6),
+        _BigButton(
+          key: const Key('field_custom'),
+          label: c.customField == null
+              ? 'SET YOUR OWN FIELD (MAX ${c.isTest ? 9 : c.maxDeep} DEEP)'
+              : 'FIELD: CUSTOM · EDIT',
+          icon: Icons.edit_location_alt_outlined,
+          selected: c.customField != null,
+          height: 40,
+          small: true,
+          onTap: () => showFieldEditor(context, c),
+        ),
+        const SizedBox(height: 10),
+        _CallTitle(b == null ? 'LINE AND LENGTH' : 'LINE AND LENGTH FOR ${b.name.split(' ').last.toUpperCase()}'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final p in BowlingPlan.values)
+              ChoiceChip(
+                key: Key('line_${p.name}'),
+                label: Text(bowlingPlanNames[p]!),
+                selected: c.linePlan == p,
+                onSelected: b == null ? null : (_) => c.setLinePlan(p),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          bowlingPlanHints[c.linePlan]!,
+          key: const Key('line_hint'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: _soft, fontSize: 11),
+        ),
       ],
     );
+  }
+
+  String _planLabel() {
+    final at = c.plan?.spellAt(c.inn.oversDone);
+    if (at == null) return c.plan == null ? 'PLAN SPELLS IN PAIRS' : 'PLAN DONE · PLAN MORE SPELLS';
+    final (s, start) = at;
+    String last(String id) => c.nameOf(id).split(' ').last.toUpperCase();
+    return 'SPELL: ${last(s.a)} & ${last(s.b)} · OVERS ${start + 1}–${start + s.overs}';
   }
 
   void _pickBowler(BuildContext context, String cap) {
@@ -581,8 +780,10 @@ class _BowlingCalls extends StatelessWidget {
                 ),
                 subtitle: Text(
                   '${inn.bowlerOvers[p.id] ?? 0}$cap overs · ${inn.bowlerRuns[p.id] ?? 0} runs · '
-                  '${inn.bowlerWkts[p.id] ?? 0} wkts${i == 0 ? ' · suggested' : ''}',
-                  style: const TextStyle(color: _soft),
+                  '${inn.bowlerWkts[p.id] ?? 0} wkts${i == 0 ? ' · suggested' : ''}'
+                  '${c.spellOverOf(p) > 0 ? ' · spell over ${c.spellOverOf(p)}' : ''}'
+                  '${c.isTired(p) ? ' · TIRED' : ''}',
+                  style: TextStyle(color: c.isTired(p) ? const Color(0xFFFCA5A5) : _soft),
                 ),
                 trailing: c.bowler?.id == p.id ? const Icon(Icons.check_circle, color: _gold) : null,
                 onTap: () {
@@ -629,7 +830,7 @@ class _ScorecardTab extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${p.name}${inn.out.contains(p.id) ? '' : ' *'}',
+                        '${p.name}${c.captains[inn.batting] == p.id ? ' (c)' : ''}${inn.out.contains(p.id) ? '' : ' *'}',
                         style: style,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -643,7 +844,11 @@ class _ScorecardTab extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(p.name, style: style, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          '${p.name}${c.captains[inn.bowling] == p.id ? ' (c)' : ''}',
+                          style: style,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       Text(
                         '${inn.bowlerOvers[p.id]}-${inn.bowlerRuns[p.id] ?? 0}-${inn.bowlerWkts[p.id] ?? 0}',
@@ -656,8 +861,11 @@ class _ScorecardTab extends StatelessWidget {
         ),
         TextButton(
           key: const Key('full_scorecard'),
-          onPressed: () =>
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScorecardScreen(match: c.match))),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ScorecardScreen(match: c.match, captains: c.captains),
+            ),
+          ),
           child: const Text(
             'Full scorecard',
             style: TextStyle(color: _gold, fontWeight: FontWeight.w800),
@@ -690,7 +898,6 @@ class _LogTab extends StatelessWidget {
           'Match so far',
           style: TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 12),
         ),
-        Text(c.tossLine, style: style),
         for (final l in c.log) Text(l, style: style),
       ],
     );
@@ -795,8 +1002,11 @@ class _ScoreBar extends StatelessWidget {
         info = lead >= 0 ? 'LEAD BY $lead' : 'TRAIL BY ${-lead}';
       }
     } else {
-      overs = '${balls ~/ 6}.${balls % 6} / ${m.rules.overs} OV';
-      final left = m.rules.overs * 6 - balls;
+      final limit = m.oversFor(inn);
+      overs =
+          '${balls ~/ 6}.${balls % 6} / $limit OV${inn.number > 2 ? ' · SUPER OVER' : ''}'
+          '${m.rainApplied && inn.number == 2 ? ' · RAIN' : ''}';
+      final left = limit * 6 - balls;
       final rate = balls == 0 ? 0.0 : 6 * runs / balls;
       if (target != null && !c.finished) {
         final need = target - runs;
@@ -923,8 +1133,11 @@ class _ResultBar extends StatelessWidget {
                 label: 'FULL SCORECARD',
                 height: 42,
                 small: true,
-                onTap: () =>
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScorecardScreen(match: c.match))),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ScorecardScreen(match: c.match, captains: c.captains),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -940,6 +1153,7 @@ class _ResultBar extends StatelessWidget {
                     session.recordMatch();
                     Navigator.of(context).pop();
                   } else {
+                    session.recordMatch();
                     session.match = null;
                     SaveStore.clear(SaveStore.autoKey);
                     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -950,6 +1164,67 @@ class _ResultBar extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The guided first match, one step at a time.
+const tutorialSteps = [
+  'Welcome, coach. The ground shows every ball. TV and TOP at the top right switch the camera.',
+  'Before the first ball, read the pitch and weather. If you win the toss, choose A) bat or B) bowl.',
+  'Bowling first? Plan your spells in pairs, or let the computer pick the bowlers for you.',
+  'The left button at the bottom holds your calls: bowler, field, line and length, or how hard to bat.',
+  'Set your own field there too, within the fielding limits, and give each batter a call or change the order.',
+  'Press PLAY OVER. The over plays ball by ball; tight decisions let you call for a review.',
+  'The ... menu has the scorecard, commentary, wagon wheel, pitch map, saving, and a quick sim.',
+  'That is all. Finish this match, or leave any time; your stats go into Records.',
+];
+
+class _TutorialBanner extends StatelessWidget {
+  const _TutorialBanner({required this.step, required this.onNext, required this.onSkip});
+  final int step;
+  final VoidCallback onNext, onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final last = step == tutorialSteps.length - 1;
+    return Container(
+      key: const Key('tutorial'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
+      decoration: BoxDecoration(color: const Color(0xF2F2C230), borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'GUIDED MATCH · STEP ${step + 1} OF ${tutorialSteps.length}',
+            style: const TextStyle(color: _ink, fontWeight: FontWeight.w900, fontSize: 10, letterSpacing: 1),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            tutorialSteps[step],
+            key: const Key('tutorial_text'),
+            style: const TextStyle(color: _ink, fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (!last)
+                TextButton(
+                  key: const Key('tutorial_skip'),
+                  onPressed: onSkip,
+                  child: const Text('Skip guide', style: TextStyle(color: _ink)),
+                ),
+              FilledButton(
+                key: const Key('tutorial_next'),
+                style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white),
+                onPressed: onNext,
+                child: Text(last ? 'Done' : 'Next'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

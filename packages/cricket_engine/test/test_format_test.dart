@@ -14,8 +14,16 @@ final _model = BallModel('Test', _squads.means, _base, _cal);
 
 Match newTest(String a, String b, int seed, {Set<String>? manual}) {
   final w = formats['Test']!.wicketCost;
-  return Match('Test', a, pickXi(_squads.byNation[a]!, w), b, pickXi(_squads.byNation[b]!, w), _model,
-      seed: seed, manual: manual);
+  return Match(
+    'Test',
+    a,
+    pickXi(_squads.byNation[a]!, w),
+    b,
+    pickXi(_squads.byNation[b]!, w),
+    _model,
+    seed: seed,
+    manual: manual,
+  );
 }
 
 void main() {
@@ -87,15 +95,31 @@ void main() {
   test('no declaring in limited overs', () {
     final s = loadSquads('ODI', _pack);
     final model = BallModel('ODI', s.means, _base, _cal);
-    final m = Match('ODI', 'India', pickXi(s.byNation['India']!, 12), 'England', pickXi(s.byNation['England']!, 12),
-        model, seed: 1);
+    final m = Match(
+      'ODI',
+      'India',
+      pickXi(s.byNation['India']!, 12),
+      'England',
+      pickXi(s.byNation['England']!, 12),
+      model,
+      seed: 1,
+    );
     expect(m.declare(), isNotNull);
   });
 
   test('Test realism over many matches', () {
     final totals = <int, List<int>>{1: [], 2: [], 3: [], 4: []};
     var draws = 0, n = 0, overs = 0;
-    const sides = ['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'Pakistan', 'Sri Lanka', 'West Indies'];
+    const sides = [
+      'India',
+      'Australia',
+      'England',
+      'South Africa',
+      'New Zealand',
+      'Pakistan',
+      'Sri Lanka',
+      'West Indies',
+    ];
     for (var seed = 0; seed < 120; seed++) {
       final a = sides[seed % sides.length], b = sides[(seed * 3 + 1) % sides.length];
       if (a == b) continue;
@@ -108,7 +132,8 @@ void main() {
       }
     }
     double mean(List<int> l) => l.isEmpty ? 0 : l.reduce((a, b) => a + b) / l.length;
-    final line = 'inn1 ${mean(totals[1]!).toStringAsFixed(0)} inn2 ${mean(totals[2]!).toStringAsFixed(0)} '
+    final line =
+        'inn1 ${mean(totals[1]!).toStringAsFixed(0)} inn2 ${mean(totals[2]!).toStringAsFixed(0)} '
         'inn3 ${mean(totals[3]!).toStringAsFixed(0)} inn4 ${mean(totals[4]!).toStringAsFixed(0)} '
         'draws ${(100 * draws / n).toStringAsFixed(0)}% overs ${(overs / n).toStringAsFixed(0)}';
     // ignore: avoid_print

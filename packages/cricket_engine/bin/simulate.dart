@@ -72,8 +72,9 @@ void main(List<String> args) {
     'all_out_pct': double.parse((100 * wkts.where((w) => w >= 10).length / n).toStringAsFixed(1)),
     'phase_mean_runs': phase.map((k, v) => MapEntry(k, double.parse((v / n).toStringAsFixed(1)))),
     'chasing_win_pct': double.parse((100 * chaseWins / decided).toStringAsFixed(1)),
-    'win_pct_by_nation':
-        wins.map((k, v) => MapEntry(k, double.parse((100 * v / math.max(1, games[k]!)).toStringAsFixed(1)))),
+    'win_pct_by_nation': wins.map(
+      (k, v) => MapEntry(k, double.parse((100 * v / math.max(1, games[k]!)).toStringAsFixed(1))),
+    ),
   };
   print(jsonEncode(out));
 }

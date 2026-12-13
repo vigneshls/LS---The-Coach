@@ -112,14 +112,26 @@ class BroadcastPainter extends CustomPainter {
     final slices = [for (var i = 0; i < n; i++) i]
       ..sort((a, b) => cam.depth(ring(r0, z0, b)).compareTo(cam.depth(ring(r0, z0, a))));
     final standPaint = Paint();
-    const crowdColours = [Color(0xFFE5E7EB), Color(0xFF60A5FA), Color(0xFFF59E0B), Color(0xFFF87171), Color(0xFF34D399)];
+    const crowdColours = [
+      Color(0xFFE5E7EB),
+      Color(0xFF60A5FA),
+      Color(0xFFF59E0B),
+      Color(0xFFF87171),
+      Color(0xFF34D399),
+    ];
     for (final i in slices) {
       // roof
       standPaint.color = const Color(0xFF1F2A40);
-      canvas.drawPath(cam.poly3([ring(r1, z1, i), ring(r1, z1, i + 1), ring(r1 + 6, z1 + 10, i + 1), ring(r1 + 6, z1 + 10, i)]), standPaint);
+      canvas.drawPath(
+        cam.poly3([ring(r1, z1, i), ring(r1, z1, i + 1), ring(r1 + 6, z1 + 10, i + 1), ring(r1 + 6, z1 + 10, i)]),
+        standPaint,
+      );
       // seating
       standPaint.color = i.isEven ? const Color(0xFF3A4A69) : const Color(0xFF34435F);
-      canvas.drawPath(cam.poly3([ring(r0, z0, i), ring(r0, z0, i + 1), ring(r1, z1, i + 1), ring(r1, z1, i)]), standPaint);
+      canvas.drawPath(
+        cam.poly3([ring(r0, z0, i), ring(r0, z0, i + 1), ring(r1, z1, i + 1), ring(r1, z1, i)]),
+        standPaint,
+      );
       // crowd on this slice
       final local = math.Random(1000 + i);
       for (var j = 0; j < 26; j++) {

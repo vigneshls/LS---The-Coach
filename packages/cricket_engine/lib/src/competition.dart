@@ -6,6 +6,7 @@ library;
 import 'dart:math' as math;
 
 import 'data.dart';
+import 'franchise.dart';
 import 'match.dart';
 
 enum CompetitionKind { series, tournament }
@@ -18,26 +19,99 @@ class CompetitionDef {
   final List<String> defaultTeams;
   final int minTeams, maxTeams, groups, rounds;
   final String knockout;
-  const CompetitionDef(this.id, this.name, this.blurb, this.formatOptions, this.defaultTeams, this.minTeams,
-      this.maxTeams, {this.groups = 1, this.rounds = 1, this.knockout = 'final'});
+  const CompetitionDef(
+    this.id,
+    this.name,
+    this.blurb,
+    this.formatOptions,
+    this.defaultTeams,
+    this.minTeams,
+    this.maxTeams, {
+    this.groups = 1,
+    this.rounds = 1,
+    this.knockout = 'final',
+  });
 }
 
 const List<CompetitionDef> tournaments = [
-  CompetitionDef('urn', 'The Urn', 'A five-Test series between two old rivals.', ['Test'], ['England', 'Australia'], 2, 2,
-      knockout: 'none'),
-  CompetitionDef('desert', 'Desert Cup', 'A desert one-day event: every side plays the others twice, then a final.',
-      ['ODI'], ['India', 'Pakistan', 'Sri Lanka'], 3, 4, rounds: 2),
-  CompetitionDef('asian', 'Asian Championship', 'The Asian nations in a league, then a final.', ['T20I', 'ODI'],
-      ['India', 'Pakistan', 'Sri Lanka', 'Bangladesh', 'Afghanistan'], 4, 6),
-  CompetitionDef('world50', 'World 50-Over Cup', 'Everyone plays everyone, then semi-finals and a final.', ['ODI'],
-      ['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'Pakistan', 'Sri Lanka', 'West Indies',
-        'Bangladesh', 'Afghanistan'], 6, 12, knockout: 'semis'),
-  CompetitionDef('worldT20', 'World T20 Cup', 'Two groups, then semi-finals and a final.', ['T20I'],
-      ['India', 'Australia', 'England', 'South Africa', 'New Zealand', 'Pakistan', 'Sri Lanka', 'West Indies',
-        'Bangladesh', 'Afghanistan', 'Ireland', 'Zimbabwe'], 8, 12, groups: 2, knockout: 'semis'),
+  CompetitionDef(
+    'urn',
+    'The Urn',
+    'A five-Test series between two old rivals.',
+    ['Test'],
+    ['England', 'Australia'],
+    2,
+    2,
+    knockout: 'none',
+  ),
+  CompetitionDef(
+    'desert',
+    'Desert Cup',
+    'A desert one-day event: every side plays the others twice, then a final.',
+    ['ODI'],
+    ['India', 'Pakistan', 'Sri Lanka'],
+    3,
+    4,
+    rounds: 2,
+  ),
+  CompetitionDef(
+    'asian',
+    'Asian Championship',
+    'The Asian nations in a league, then a final.',
+    ['T20I', 'ODI'],
+    ['India', 'Pakistan', 'Sri Lanka', 'Bangladesh', 'Afghanistan'],
+    4,
+    6,
+  ),
+  CompetitionDef(
+    'world50',
+    'World 50-Over Cup',
+    'Everyone plays everyone, then semi-finals and a final.',
+    ['ODI'],
+    [
+      'India',
+      'Australia',
+      'England',
+      'South Africa',
+      'New Zealand',
+      'Pakistan',
+      'Sri Lanka',
+      'West Indies',
+      'Bangladesh',
+      'Afghanistan',
+    ],
+    6,
+    12,
+    knockout: 'semis',
+  ),
+  CompetitionDef(
+    'worldT20',
+    'World T20 Cup',
+    'Two groups, then semi-finals and a final.',
+    ['T20I'],
+    [
+      'India',
+      'Australia',
+      'England',
+      'South Africa',
+      'New Zealand',
+      'Pakistan',
+      'Sri Lanka',
+      'West Indies',
+      'Bangladesh',
+      'Afghanistan',
+      'Ireland',
+      'Zimbabwe',
+    ],
+    8,
+    12,
+    groups: 2,
+    knockout: 'semis',
+  ),
 ];
 
 CompetitionDef? tournamentById(String id) {
+  if (id == franchiseLeagueDef.id) return franchiseLeagueDef;
   for (final t in tournaments) {
     if (t.id == id) return t;
   }
@@ -57,7 +131,8 @@ class FixtureResult {
   factory FixtureResult.of(Match m) {
     final nrr = <String, (int, int)>{};
     for (final inn in m.innings) {
-      final quota = m.rules.isTest ? inn.legalBalls : m.rules.overs * 6;
+      if (!m.rules.isTest && inn.number > 2) continue; // super overs do not count
+      final quota = m.rules.isTest ? inn.legalBalls : m.oversFor(inn) * 6;
       final balls = m.allOut(inn) ? quota : inn.legalBalls;
       final old = nrr[inn.batting] ?? (0, 0);
       nrr[inn.batting] = (old.$1 + inn.runs, old.$2 + balls);
@@ -69,21 +144,18 @@ class FixtureResult {
   }
 
   Map<String, dynamic> toJson() => {
-        'w': winner,
-        't': text,
-        's': scores,
-        'n': {for (final e in nrr.entries) e.key: [e.value.$1, e.value.$2]},
-      };
+    'w': winner,
+    't': text,
+    's': scores,
+    'n': {
+      for (final e in nrr.entries) e.key: [e.value.$1, e.value.$2],
+    },
+  };
 
-  factory FixtureResult.fromJson(Map<String, dynamic> j) => FixtureResult(
-        j['w'] as String?,
-        j['t'] as String,
-        {
-          for (final e in (j['n'] as Map<String, dynamic>).entries)
-            e.key: ((e.value as List)[0] as int, (e.value as List)[1] as int),
-        },
-        j['s'] as String,
-      );
+  factory FixtureResult.fromJson(Map<String, dynamic> j) => FixtureResult(j['w'] as String?, j['t'] as String, {
+    for (final e in (j['n'] as Map<String, dynamic>).entries)
+      e.key: ((e.value as List)[0] as int, (e.value as List)[1] as int),
+  }, j['s'] as String);
 }
 
 class Fixture {
@@ -98,12 +170,25 @@ class Fixture {
   bool involves(String t) => a == t || b == t;
   bool get knockout => group.isEmpty && stage != 'Series';
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'a': a, 'b': b, 'st': stage, 'g': group, 'seed': seed, if (result != null) 'r': result!.toJson()};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'a': a,
+    'b': b,
+    'st': stage,
+    'g': group,
+    'seed': seed,
+    if (result != null) 'r': result!.toJson(),
+  };
 
-  factory Fixture.fromJson(Map<String, dynamic> j) => Fixture(j['id'] as int, j['a'] as String, j['b'] as String,
-      j['st'] as String, j['g'] as String, j['seed'] as int,
-      j['r'] == null ? null : FixtureResult.fromJson(j['r'] as Map<String, dynamic>));
+  factory Fixture.fromJson(Map<String, dynamic> j) => Fixture(
+    j['id'] as int,
+    j['a'] as String,
+    j['b'] as String,
+    j['st'] as String,
+    j['g'] as String,
+    j['seed'] as int,
+    j['r'] == null ? null : FixtureResult.fromJson(j['r'] as Map<String, dynamic>),
+  );
 }
 
 class Standing {
@@ -130,16 +215,31 @@ class Competition {
   CompetitionDef? get def => tournamentId == null ? null : tournamentById(tournamentId!);
 
   /// A bilateral series of [matches] (1 to 5) between [you] and [opponent].
-  factory Competition.series(String format, String you, String opponent, int matches, int seed,
-      {String? name, String? tournamentId}) {
+  factory Competition.series(
+    String format,
+    String you,
+    String opponent,
+    int matches,
+    int seed, {
+    String? name,
+    String? tournamentId,
+  }) {
     if (matches < 1 || matches > 5) throw ArgumentError('a series has 1 to 5 matches');
     final label = {'T20I': 'T20', 'ODI': 'ODI', 'Test': 'Test'}[format]!;
     final fx = [
       for (var i = 0; i < matches; i++)
         Fixture(i, i.isEven ? you : opponent, i.isEven ? opponent : you, 'Series', '', seed * 31 + i),
     ];
-    return Competition._(CompetitionKind.series, name ?? '$you v $opponent $label series', format, you,
-        tournamentId, [you, opponent], fx, seed);
+    return Competition._(
+      CompetitionKind.series,
+      name ?? '$you v $opponent $label series',
+      format,
+      you,
+      tournamentId,
+      [you, opponent],
+      fx,
+      seed,
+    );
   }
 
   /// A tournament from [tournaments]. The Urn becomes a 5-Test series.
@@ -148,8 +248,15 @@ class Competition {
     if (!teams.contains(you)) throw ArgumentError('your team must take part');
     if (teams.length < d.minTeams || teams.length > d.maxTeams) throw ArgumentError('wrong number of teams');
     if (d.knockout == 'none') {
-      return Competition.series(format, you, teams.firstWhere((t) => t != you), 5, seed,
-          name: d.name, tournamentId: d.id);
+      return Competition.series(
+        format,
+        you,
+        teams.firstWhere((t) => t != you),
+        5,
+        seed,
+        name: d.name,
+        tournamentId: d.id,
+      );
     }
     // groups: deal the teams out in order, so the first teams are seeds of different groups
     final groups = <String, List<String>>{};
@@ -203,10 +310,9 @@ class Competition {
   }
 
   List<String> get groupNames => {
-        for (final f in fixtures)
-          if (f.group.isNotEmpty) f.group,
-      }.toList()
-        ..sort();
+    for (final f in fixtures)
+      if (f.group.isNotEmpty) f.group,
+  }.toList()..sort();
 
   /// Points table for a group: 2 for a win, 1 for a tie or draw; then net run rate, then wins.
   List<Standing> table([String? group]) {
@@ -318,7 +424,8 @@ class Competition {
   bool get finished => next == null && fixtures.every((f) => f.played || f.a.isEmpty);
 
   /// True when the player's side can no longer play (out of a tournament before the end).
-  bool get youAreOut => kind == CompetitionKind.tournament && !fixtures.any((f) => !f.played && (f.involves(you) || f.a.isEmpty));
+  bool get youAreOut =>
+      kind == CompetitionKind.tournament && !fixtures.any((f) => !f.played && (f.involves(you) || f.a.isEmpty));
 
   void record(Fixture f, FixtureResult r) {
     f.result = r;
@@ -360,15 +467,15 @@ class Competition {
   }
 
   Map<String, dynamic> toJson() => {
-        'kind': kind.name,
-        'name': name,
-        'format': format,
-        'you': you,
-        'tid': tournamentId,
-        'teams': teams,
-        'seed': seed,
-        'fixtures': [for (final f in fixtures) f.toJson()],
-      };
+    'kind': kind.name,
+    'name': name,
+    'format': format,
+    'you': you,
+    'tid': tournamentId,
+    'teams': teams,
+    'seed': seed,
+    'fixtures': [for (final f in fixtures) f.toJson()],
+  };
 
   factory Competition.fromJson(Map<String, dynamic> j) {
     final c = Competition._(

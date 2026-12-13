@@ -33,7 +33,13 @@ Competition playOut(Competition c) {
 
 void main() {
   test('five tournaments with original names', () {
-    expect(tournaments.map((t) => t.name), ['The Urn', 'Desert Cup', 'Asian Championship', 'World 50-Over Cup', 'World T20 Cup']);
+    expect(tournaments.map((t) => t.name), [
+      'The Urn',
+      'Desert Cup',
+      'Asian Championship',
+      'World 50-Over Cup',
+      'World T20 Cup',
+    ]);
   });
 
   for (final n in [1, 3, 5]) {

@@ -2,8 +2,11 @@ import 'package:cricket_engine/cricket_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ScorecardScreen extends StatelessWidget {
-  const ScorecardScreen({super.key, required this.match});
+  const ScorecardScreen({super.key, required this.match, this.captains = const {}});
   final Match match;
+
+  /// Team name to captain's player id.
+  final Map<String, String> captains;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +27,11 @@ class ScorecardScreen extends StatelessWidget {
                   if (inn.batterBalls.containsKey(p.id) || inn.out.contains(p.id))
                     TableRow(
                       children: [
-                        Text(p.name + (inn.out.contains(p.id) ? '' : ' (not out)')),
+                        Text(
+                          p.name +
+                              (captains[inn.batting] == p.id ? ' (c)' : '') +
+                              (inn.out.contains(p.id) ? '' : ' (not out)'),
+                        ),
                         Text('${inn.batterRuns[p.id] ?? 0}'),
                         Text('${inn.batterBalls[p.id] ?? 0}'),
                       ],

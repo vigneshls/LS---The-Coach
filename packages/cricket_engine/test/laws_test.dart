@@ -12,15 +12,23 @@ final _cal = _json('assets/calibration.json');
 final _cache = <String, (Squads, BallModel)>{};
 
 (Squads, BallModel) setup(String fmt) => _cache.putIfAbsent(fmt, () {
-      final s = loadSquads(fmt, _pack);
-      return (s, BallModel(fmt, s.means, _base, _cal));
-    });
+  final s = loadSquads(fmt, _pack);
+  return (s, BallModel(fmt, s.means, _base, _cal));
+});
 
 Match play(String fmt, String a, String b, int seed, {Coach? coachA}) {
   final (s, m) = setup(fmt);
   final w = formats[fmt]!.wicketCost;
-  return Match(fmt, a, pickXi(s.byNation[a]!, w), b, pickXi(s.byNation[b]!, w), m, seed: seed, coachA: coachA)
-      .playAll();
+  return Match(
+    fmt,
+    a,
+    pickXi(s.byNation[a]!, w),
+    b,
+    pickXi(s.byNation[b]!, w),
+    m,
+    seed: seed,
+    coachA: coachA,
+  ).playAll();
 }
 
 const pairs = [

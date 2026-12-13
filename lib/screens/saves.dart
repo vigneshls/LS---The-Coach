@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game_data.dart';
 import '../session.dart';
 import 'competition_screen.dart';
+import 'franchise_screen.dart';
 import 'match_screen.dart';
 
 String _when(DateTime t) {
@@ -13,7 +14,9 @@ String _when(DateTime t) {
 
 /// Opens the screen for a loaded game: the match if one is under way, else the competition hub.
 void openSession(BuildContext context, GameSession s, {bool replace = false}) {
-  final Widget screen = s.comp != null && s.match == null
+  final Widget screen = s.comp == null && s.match == null && s.franchise != null
+      ? AuctionScreen(session: s)
+      : s.comp != null && s.match == null
       ? CompetitionScreen(session: s)
       : s.comp != null
       ? CompetitionScreen(session: s, resumeMatch: true)

@@ -65,7 +65,16 @@ void main() {
     final plans = [for (final e in over) planBall(e, FieldPreset.balanced)];
     const kit = Kit(Color(0xFF000000), Color(0xFF000000), Color(0xFF000000));
     for (var t = 0.0; t < overSeconds(plans) + 1; t += 0.1) {
-      final f = frameAt(plans, t, FieldPreset.attacking, FieldPreset.defensive, t / 2, kit, kit, 'idle');
+      final f = frameAt(
+        plans,
+        t,
+        fieldSpots[FieldPreset.attacking]!,
+        fieldSpots[FieldPreset.defensive]!,
+        t / 2,
+        kit,
+        kit,
+        'idle',
+      );
       expect(f.figures.length, 14);
       expect(f.ballsDone, lessThanOrEqualTo(plans.length));
       // in the 2D view the batters, bowler and the ball while in play are always on screen
@@ -81,7 +90,16 @@ void main() {
         expect(b.dy, inInclusiveRange(-4, 524), reason: 't=$t');
       }
     }
-    final end = frameAt(plans, overSeconds(plans) + 1, FieldPreset.balanced, FieldPreset.balanced, 1, kit, kit, 'idle');
+    final end = frameAt(
+      plans,
+      overSeconds(plans) + 1,
+      fieldSpots[FieldPreset.balanced]!,
+      fieldSpots[FieldPreset.balanced]!,
+      1,
+      kit,
+      kit,
+      'idle',
+    );
     expect(end.ballsDone, plans.length);
     expect(end.commentary, 'idle');
   });

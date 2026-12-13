@@ -19,6 +19,7 @@ class GroundView extends StatefulWidget {
     super.key,
     required this.events,
     required this.field,
+    this.spots,
     required this.batting,
     required this.bowling,
     this.onBallsShown,
@@ -44,6 +45,9 @@ class GroundView extends StatefulWidget {
 
   final List<BallEvent> events;
   final FieldPreset field;
+
+  /// A field placed fielder by fielder, drawn instead of [field] when set.
+  final Spots? spots;
   final String batting, bowling;
   final String idleText;
   final GroundOverlay? overlay;
@@ -65,8 +69,9 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 800),
     value: 1,
   );
-  late FieldPreset _fromField = widget.field;
-  late FieldPreset _shownField = widget.field;
+  Spots get _wanted => widget.spots ?? fieldSpots[widget.field]!;
+  late Spots _fromField = _wanted;
+  late Spots _shownField = _wanted;
   List<BallPlan> _plans = const [];
   int _reported = -1;
 
@@ -77,7 +82,8 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
   }
 
   List<BallPlan> _plan(List<BallEvent> events) => [
-    for (var k = 0; k < events.length; k++) planBall(events[k], widget.field, resumed: k == 0 && widget.resumed),
+    for (var k = 0; k < events.length; k++)
+      planBall(events[k], widget.field, resumed: k == 0 && widget.resumed, spots: _wanted),
   ];
 
   double get _seconds => overSeconds(_plans);
@@ -147,9 +153,10 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(GroundView old) {
     super.didUpdateWidget(old);
-    if (old.field != widget.field) {
-      _fromField = _shownField;
-      _shownField = widget.field;
+    final wanted = _wanted;
+    if (wanted.length != _shownField.length || wanted.join() != _shownField.join()) {
+      _fromField = _shownField.length == wanted.length ? _shownField : wanted;
+      _shownField = wanted;
       _glide.forward(from: 0);
     }
     if (!identical(old.events, widget.events)) {

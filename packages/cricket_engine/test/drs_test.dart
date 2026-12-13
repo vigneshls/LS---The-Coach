@@ -17,8 +17,17 @@ Match make(String fmt, int seed, {bool drs = true, Set<String>? manual}) {
     return (s, BallModel(fmt, s.means, _base, _cal));
   });
   final w = formats[fmt]!.wicketCost;
-  return Match(fmt, 'India', pickXi(s.byNation['India']!, w), 'Australia', pickXi(s.byNation['Australia']!, w), m,
-      seed: seed, drs: drs, manual: manual);
+  return Match(
+    fmt,
+    'India',
+    pickXi(s.byNation['India']!, w),
+    'Australia',
+    pickXi(s.byNation['Australia']!, w),
+    m,
+    seed: seed,
+    drs: drs,
+    manual: manual,
+  );
 }
 
 /// Plays a match where India's coach is human and answers every review prompt with [answer].
@@ -35,7 +44,11 @@ Match make(String fmt, int seed, {bool drs = true, Set<String>? manual}) {
   return (m, asked);
 }
 
-List<Review> reviews(Match m) => [for (final i in m.innings) for (final e in i.events) if (e.review != null) e.review!];
+List<Review> reviews(Match m) => [
+  for (final i in m.innings)
+    for (final e in i.events)
+      if (e.review != null) e.review!,
+];
 
 void main() {
   test('no appeals without DRS, so old results are unchanged', () {

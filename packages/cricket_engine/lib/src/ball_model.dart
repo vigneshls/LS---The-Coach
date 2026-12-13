@@ -25,8 +25,16 @@ class BallModel {
   final double wicketScale, runScale, playerWeight, pitchSpread;
   final Map<String, (double, double)> state;
 
-  BallModel._(this.format, this.means, this.rates, this.wicketScale, this.runScale, this.playerWeight,
-      this.pitchSpread, this.state);
+  BallModel._(
+    this.format,
+    this.means,
+    this.rates,
+    this.wicketScale,
+    this.runScale,
+    this.playerWeight,
+    this.pitchSpread,
+    this.state,
+  );
 
   /// [baseRates] is decoded base_rates.json, [calibration] decoded calibration.json.
   factory BallModel(String format, Means means, Map<String, dynamic> baseRates, Map<String, dynamic> calibration) {
@@ -34,8 +42,12 @@ class BallModel {
     final rates = <String, PhaseRates>{};
     pr.forEach((ph, v) {
       final p = (v['p'] as Map<String, dynamic>).map((k, x) => MapEntry(k, (x as num).toDouble()));
-      rates[ph] = PhaseRates(p, (v['wide_per_ball'] as num).toDouble(), (v['noball_per_ball'] as num).toDouble(),
-          (v['bye_runs_per_ball'] as num).toDouble());
+      rates[ph] = PhaseRates(
+        p,
+        (v['wide_per_ball'] as num).toDouble(),
+        (v['noball_per_ball'] as num).toDouble(),
+        (v['bye_runs_per_ball'] as num).toDouble(),
+      );
     });
     final cal = (calibration[format] ?? <String, dynamic>{}) as Map<String, dynamic>;
     double c(String k, double d) => ((cal[k] ?? d) as num).toDouble();
@@ -44,8 +56,16 @@ class BallModel {
       final l = v as List;
       state[k] = ((l[0] as num).toDouble(), (l[1] as num).toDouble());
     });
-    return BallModel._(format, means, rates, c('wicket_scale', 1), c('run_scale', 1), c('player_weight', 1),
-        c('pitch_spread', 0.12), state);
+    return BallModel._(
+      format,
+      means,
+      rates,
+      c('wicket_scale', 1),
+      c('run_scale', 1),
+      c('player_weight', 1),
+      c('pitch_spread', 0.12),
+      state,
+    );
   }
 
   double _factor(double value, double mean) => math.pow(value / mean, playerWeight).toDouble();
@@ -60,16 +80,32 @@ class BallModel {
     return s;
   }
 
-  BallProbs probabilities(String phase, Player batter, Player bowler, int aggression, FieldPreset field,
-      bool freeHit, (double, double) pitch, (int, int)? gameState) {
+  BallProbs probabilities(
+    String phase,
+    Player batter,
+    Player bowler,
+    int aggression,
+    FieldPreset field,
+    bool freeHit,
+    (double, double) pitch,
+    (int, int)? gameState, {
+    (double, double) extra = (1.0, 1.0),
+  }) {
     final base = rates[phase]!.p;
     final (fW, fR) = fieldEffect[field]!;
     final (aW, aR) = aggressionEffect[freeHit ? math.min(5, aggression + 1) : aggression]!;
     final (sW, sR) = gameState == null
         ? (1.0, 1.0)
         : (state[stateKey(gameState.$1, phase, gameState.$2)] ?? (1.0, 1.0));
-    final wMult = _factor(batter.opb, means.opb) * _factor(bowler.wpb, means.wpb) * fW * aW * wicketScale *
-        pitch.$2 * sW;
+    final wMult =
+        _factor(batter.opb, means.opb) *
+        _factor(bowler.wpb, means.wpb) *
+        fW *
+        aW *
+        wicketScale *
+        pitch.$2 *
+        sW *
+        extra.$1;
     final pWicket = freeHit ? 0.0 : math.min(0.35, base['wicket']! * wMult);
     final pRunOut = base['run_out']!;
     final rest = 1 - pWicket - pRunOut;
@@ -78,8 +114,15 @@ class BallModel {
     runBase.updateAll((k, v) => v / tot);
     var expBase = 0.0;
     runBase.forEach((r, v) => expBase += r * v);
-    final rMult = _factor(batter.rpb, means.rpb) * _factor(bowler.crpb, means.crpb) * fR * aR * runScale *
-        pitch.$1 * sR;
+    final rMult =
+        _factor(batter.rpb, means.rpb) *
+        _factor(bowler.crpb, means.crpb) *
+        fR *
+        aR *
+        runScale *
+        pitch.$1 *
+        sR *
+        extra.$2;
     final target = math.min(5.5, expBase * rMult);
     final dist = tilt(runBase, target);
     return BallProbs(dist.map((r, v) => MapEntry(r, rest * v)), pWicket, pRunOut);

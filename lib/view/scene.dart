@@ -42,11 +42,25 @@ const Map<String, String> nationCodes = {
   'Zimbabwe': 'ZIM',
 };
 
-String codeFor(String nation) => nationCodes[nation] ?? nation.substring(0, math.min(3, nation.length)).toUpperCase();
+String codeFor(String nation) =>
+    nationCodes[nation] ??
+    franchiseByName(nation)?.short ??
+    nation.substring(0, math.min(3, nation.length)).toUpperCase();
+
+/// Kits you changed in the editor: team name to (shirt, trim).
+final Map<String, (int, int)> kitOverrides = {};
+
+Color _darker(Color c, double f) => Color.from(alpha: 1, red: c.r * f, green: c.g * f, blue: c.b * f);
 
 const Kit umpireKit = Kit(Color(0xFF7DD3FC), Color(0xFF1F2937), Color(0xFFF8FAFC));
 
-Kit kitFor(String nation) => nationKits[nation] ?? const Kit(Color(0xFF64748B), Color(0xFF334155), Color(0xFF1E293B));
+Kit kitFor(String nation) {
+  final o = kitOverrides[nation];
+  if (o != null) return Kit(Color(o.$1), _darker(Color(o.$1), 0.45), Color(o.$2));
+  final f = franchiseByName(nation);
+  if (f != null) return Kit(Color(f.primary), _darker(Color(f.primary), 0.45), Color(f.secondary));
+  return nationKits[nation] ?? const Kit(Color(0xFF64748B), Color(0xFF334155), Color(0xFF1E293B));
+}
 
 /// Fielder spots (world units) for each preset, keeper excluded.
 const Map<FieldPreset, List<(double, double)>> fieldSpots = {
@@ -84,6 +98,15 @@ const Map<FieldPreset, List<(double, double)>> fieldSpots = {
     (242, 150),
   ],
 };
+
+/// Fielder positions in world units, keeper excluded.
+typedef Spots = List<(double, double)>;
+
+/// The spots of a field placed fielder by fielder.
+Spots spotsOfSetup(FieldSetup f) => [for (final p in f.positions) (p.x, p.y)];
+
+/// The spots to draw for a preset, or for a custom field when there is one.
+Spots spotsFor(FieldPreset preset, [FieldSetup? custom]) => custom != null ? spotsOfSetup(custom) : fieldSpots[preset]!;
 
 enum Shot { dot, run, four, six, bowled, lbw, stumped, caught, runOut, wide, bye }
 
@@ -192,13 +215,14 @@ double _rnd(int seed, int k) {
 }
 
 /// [resumed]: this ball's delivery was already shown before you decided its review.
-BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false}) {
+BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false, Spots? spots}) {
   final seed = e.innings * 1000 + e.over * 10 + e.ball;
-  final a = _rnd(seed, 1) * 2 * math.pi;
+  // the engine draws the shot's direction the same way, for the wagon wheel
+  final a = e.angle != 0 ? e.angle : _rnd(seed, 1) * 2 * math.pi;
   (double, double) fromStriker(double dist) =>
       _inside(strikerX + dist * math.cos(a), strikerY + dist * math.sin(a), 160);
   (double, double) toBoundary(double r) => (180 + r * math.cos(a), 180 + r * math.sin(a));
-  final spots = fieldSpots[field]!;
+  spots ??= fieldSpots[field]!;
   final catcher = spots[(seed * 7) % spots.length];
 
   final r = e.review;
@@ -250,19 +274,7 @@ BallPlan planBall(BallEvent e, FieldPreset field, {bool resumed = false}) {
       }
       if (e.extraType == 'noball') label = 'NO BALL · $label';
   }
-  return BallPlan(
-    shot,
-    tx,
-    ty,
-    peak,
-    chip,
-    label,
-    e.text,
-    e.total,
-    e.wicket.isNotEmpty,
-    e.legal,
-    
-  );
+  return BallPlan(shot, tx, ty, peak, chip, label, e.text, e.total, e.wicket.isNotEmpty, e.legal);
 }
 
 /// A ball with an appeal for lbw or caught behind: the umpire's call, then the review if there was one.
@@ -359,8 +371,8 @@ double _clamp(double p) => p < 0 ? 0 : (p > 1 ? 1 : p);
 Frame frameAt(
   List<BallPlan> plans,
   double t,
-  FieldPreset fromField,
-  FieldPreset toField,
+  Spots fromField,
+  Spots toField,
   double glide,
   Kit batting,
   Kit bowling,
@@ -460,7 +472,7 @@ Frame frameAt(
   }
 
   final g = _ease(_clamp(glide));
-  final from = fieldSpots[fromField]!, to = fieldSpots[toField]!;
+  final from = fromField, to = toField;
   final spots = [for (var j = 0; j < to.length; j++) (_lerp(from[j].$1, to[j].$1, g), _lerp(from[j].$2, to[j].$2, g))];
   // the batters run between the wickets, and the nearest fielder goes after the ball
   var (sx, sy, nx, ny) = (strikerX, strikerY, nonStrikerX, nonStrikerY);

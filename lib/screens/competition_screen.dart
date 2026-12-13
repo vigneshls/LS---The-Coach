@@ -35,6 +35,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
   void _advance() {
     if (s.match != null) return;
     comp.simulateToYourMatch(s.makeMatch);
+    s.endSeasonIfDone();
     s.autosave();
   }
 
@@ -55,6 +56,11 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
     if (!mounted) return;
     setState(_advance);
   }
+
+  List<String> get _injuries => [
+    for (final p in s.squadFor(comp.format, comp.you))
+      if (!s.fitness.available(p.id)) '${p.name} (out ${s.fitness.out[p.id]})',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +134,7 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
                           final f = comp.next!;
                           comp.record(f, FixtureResult.of(s.makeMatch(comp.format, f.a, f.b, f.seed).playAll()));
                         }
+                        s.endSeasonIfDone();
                         s.autosave();
                       }),
                       child: const Text('Play out the rest'),
@@ -136,6 +143,26 @@ class _CompetitionScreenState extends State<CompetitionScreen> {
               ),
             ),
           ),
+          if (s.seasonNews.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              key: const Key('season_news'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.seasonNews.first, style: t.textTheme.titleSmall),
+                    for (final l in s.seasonNews.skip(1)) Text(l),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (_injuries.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Your injuries: ${_injuries.join(', ')}', key: const Key('injury_news')),
+          ],
           if (!series)
             for (final g in comp.groupNames) ...[
               const SizedBox(height: 16),

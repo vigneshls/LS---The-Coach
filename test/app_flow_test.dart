@@ -42,6 +42,7 @@ void main() {
     expect(find.byKey(const Key('score')), findsOneWidget);
     expect(find.byKey(const Key('ground_view')), findsOneWidget);
     String score() => (tester.widget(find.byKey(const Key('score'))) as Text).data!;
+    await answerReviews(tester); // skips the spell plan if you bowl first
     final before = score();
     await tester.tap(find.byKey(const Key('play_over')));
     await tester.pump();
@@ -83,13 +84,58 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(SaveStore.autoKey), isNotNull);
 
-    for (var i = 0; i < 2 && find.byKey(const Key('more')).evaluate().isNotEmpty; i++) {
+    for (var i = 0; i < 4 && find.byKey(const Key('result')).evaluate().isEmpty; i++) {
       await sim(tester);
     }
     expect(find.byKey(const Key('result')), findsOneWidget);
     await tester.tap(find.byKey(const Key('result_scorecard')));
     await tester.pumpAndSettle();
     expect(find.text('Scorecard'), findsOneWidget);
+  });
+
+  testWidgets('plan spells in pairs before you bowl, then edit the plan', (tester) async {
+    await big(tester);
+    await tester.pumpWidget(CoachApp(data: data));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('quick_match')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pick_team')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('start_match')));
+    await tester.pumpAndSettle();
+    if (find.byKey(const Key('plan_prompt')).evaluate().isEmpty) await sim(tester);
+    expect(find.byKey(const Key('plan_prompt')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('plan_open')));
+    await tester.pumpAndSettle();
+    expect(find.text('PLAN YOUR SPELLS'), findsOneWidget);
+    expect(find.byKey(const Key('spell_0')), findsOneWidget);
+    // one bowler at both ends is not allowed
+    await tester.tap(find.byKey(const Key('spell_0_b')));
+    await tester.pumpAndSettle();
+    final first = (tester.widget(find.byKey(const Key('spell_0_a'))) as InkWell);
+    expect(first, isNotNull);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('plan_use')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('plan_prompt')), findsNothing);
+    await tester.tap(find.byKey(const Key('play_over')));
+    await answerReviews(tester);
+    await tester.tap(find.byKey(const Key('calls_chip')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('SPELL:'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('spell_plan_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('PLAN THE REST FROM OVER 2'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('spell_0_plus')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('plan_totals')), findsOneWidget);
+    final list = find.descendant(of: find.byKey(const Key('spell_list')), matching: find.byType(Scrollable));
+    await tester.scrollUntilVisible(find.byKey(const Key('plan_reset')), 200, scrollable: list);
+    await tester.tap(find.byKey(const Key('plan_reset')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('plan_use')));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Test match: bottom panel, red ball, sim to a result', (tester) async {
@@ -158,7 +204,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('start_match')));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 2 && find.byKey(const Key('more')).evaluate().isNotEmpty; i++) {
+    for (var i = 0; i < 4 && find.byKey(const Key('result')).evaluate().isEmpty; i++) {
       await sim(tester);
     }
     await tester.tap(find.byKey(const Key('after_match')));
@@ -170,6 +216,7 @@ void main() {
     final s = GameSession(data);
     final xi = pickXi(data.squads('ODI').byNation['India']!, formats['ODI']!.wicketCost);
     final c = s.startMatch('ODI', 'India', xi, 'Australia', seed: 42);
+    if (c.tossPending) c.decideToss(true);
     for (var i = 0; i < 7; i++) {
       if (!c.youBat) c.setAggression(3);
       c.playNextOver();
@@ -190,6 +237,7 @@ void main() {
       final s = GameSession(data);
       final xi = pickXi(data.squads('T20I').byNation['India']!, formats['T20I']!.wicketCost);
       final c = s.startMatch('T20I', 'India', xi, 'Australia', seed: seed);
+      if (c.tossPending) c.decideToss(true);
       while (!c.finished) {
         if (c.reviewDecision != null) {
           asked++;
@@ -213,6 +261,40 @@ void main() {
     expect(asked, greaterThan(0));
   });
 
+  test('your spell plan picks each bowler, in pairs, and is saved', () {
+    final s = GameSession(data);
+    final xi = pickXi(data.squads('T20I').byNation['India']!, formats['T20I']!.wicketCost);
+    var c = s.startMatch('T20I', 'India', xi, 'Australia', seed: 7);
+    if (c.tossPending) c.decideToss(true);
+    if (c.youBat) c.simulateInnings();
+    expect(c.youBat, isFalse);
+    expect(c.planPrompt, isTrue);
+    final plan = c.suggestedPlan;
+    expect(plan.overs, 20);
+    expect(c.planProblems(plan), isEmpty);
+    c.setPlan(plan);
+    expect(c.planPrompt, isFalse);
+    for (var o = 0; o < 6 && !c.finished; o++) {
+      while (c.reviewDecision != null) {
+        c.decideReview(false);
+      }
+      expect(c.bowler!.id, plan.bowlerFor(c.inn.oversDone), reason: 'over ${c.inn.oversDone + 1}');
+      c.playNextOver();
+    }
+    while (c.reviewDecision != null) {
+      c.decideReview(false);
+    }
+    // change the plan from here: what is left of it, with the next two spells swapped
+    final rest = c.editablePlan;
+    expect(rest.from, c.inn.oversDone);
+    expect(rest.overs, 20 - c.inn.oversDone);
+    c.setPlan(rest);
+    final j = jsonDecode(jsonEncode(s.toJson())) as Map<String, dynamic>;
+    c = GameSession.fromJson(j, data).match!;
+    expect(c.plan!.from, rest.from);
+    expect(c.bowler!.id, rest.bowlerFor(c.inn.oversDone));
+  });
+
   test('a save from before DRS loads with DRS off', () {
     final s = GameSession(data);
     final xi = pickXi(data.squads('T20I').byNation['India']!, formats['T20I']!.wicketCost);
@@ -231,11 +313,14 @@ Future<void> sim(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Accepts any umpire's decision that is waiting for your review call.
+/// Accepts any umpire's decision that is waiting for your review call, and lets the computer
+/// pick the bowlers when a bowling innings asks for a spell plan.
 Future<void> answerReviews(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.pumpAndSettle();
-    final no = find.byKey(const Key('review_no'));
+    var no = find.byKey(const Key('review_no'));
+    if (no.evaluate().isEmpty) no = find.byKey(const Key('toss_bat'));
+    if (no.evaluate().isEmpty) no = find.byKey(const Key('plan_skip'));
     if (no.evaluate().isEmpty) return;
     await tester.tap(no);
   }

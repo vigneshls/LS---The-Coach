@@ -21,8 +21,18 @@ class FormatRules {
 
   /// A side that leads by at least this after the first two innings may make the other follow on.
   final int followOnMargin;
-  const FormatRules(this.name, this.overs, this.bowlerCap, this.powerplayEnd, this.middleEnd, this.wicketCost,
-      {this.inningsPerSide = 1, this.matchOvers = 0, this.oversPerDay = 0, this.followOnMargin = 0});
+  const FormatRules(
+    this.name,
+    this.overs,
+    this.bowlerCap,
+    this.powerplayEnd,
+    this.middleEnd,
+    this.wicketCost, {
+    this.inningsPerSide = 1,
+    this.matchOvers = 0,
+    this.oversPerDay = 0,
+    this.followOnMargin = 0,
+  });
 
   bool get isTest => inningsPerSide == 2;
 
@@ -34,13 +44,33 @@ const Map<String, FormatRules> formats = {
   'ODI': FormatRules('ODI', 50, 10, 10, 40, 12.0),
   // Tests: no innings limit or bowler cap, 450 overs in 5 days, follow-on at 200.
   // Phases: overs 0-19 of an innings (new ball), 20-79, 80+ (second new ball).
-  'Test': FormatRules('Test', 450, 1000, 20, 80, 20.0,
-      inningsPerSide: 2, matchOvers: 450, oversPerDay: 90, followOnMargin: 200),
+  'Test': FormatRules(
+    'Test',
+    450,
+    1000,
+    20,
+    80,
+    20.0,
+    inningsPerSide: 2,
+    matchOvers: 450,
+    oversPerDay: 90,
+    followOnMargin: 200,
+  ),
 };
 
 const List<String> nations = [
-  'India', 'Australia', 'England', 'South Africa', 'New Zealand', 'Pakistan',
-  'Sri Lanka', 'West Indies', 'Bangladesh', 'Afghanistan', 'Zimbabwe', 'Ireland',
+  'India',
+  'Australia',
+  'England',
+  'South Africa',
+  'New Zealand',
+  'Pakistan',
+  'Sri Lanka',
+  'West Indies',
+  'Bangladesh',
+  'Afghanistan',
+  'Zimbabwe',
+  'Ireland',
 ];
 
 enum FieldPreset { attacking, balanced, defensive }
@@ -52,7 +82,11 @@ const Map<FieldPreset, (double, double)> fieldEffect = {
   FieldPreset.defensive: (0.88, 0.94),
 };
 const Map<int, (double, double)> aggressionEffect = {
-  1: (0.60, 0.80), 2: (0.80, 0.90), 3: (1.0, 1.0), 4: (1.25, 1.10), 5: (1.60, 1.22),
+  1: (0.60, 0.80),
+  2: (0.80, 0.90),
+  3: (1.0, 1.0),
+  4: (1.25, 1.10),
+  5: (1.60, 1.22),
 };
 
 const List<String> stateBuckets = ['0-1', '2-3', '4-5', '6-7', '8-9'];
@@ -71,8 +105,55 @@ class Player {
   final int batRating;
   final int bowlRating; // 0 when not a regular bowler
   final bool fictional;
-  const Player(this.id, this.name, this.nation, this.rpb, this.opb, this.crpb, this.wpb, this.batRating,
-      this.bowlRating, this.fictional);
+
+  /// International matches in the data window (used for captaincy and development).
+  final int caps;
+  const Player(
+    this.id,
+    this.name,
+    this.nation,
+    this.rpb,
+    this.opb,
+    this.crpb,
+    this.wpb,
+    this.batRating,
+    this.bowlRating,
+    this.fictional, {
+    this.caps = 0,
+  });
+
+  /// A copy with a new name or nation, or with batting ([bat]) and bowling ([bowl]) made better (> 1)
+  /// or worse (< 1). Better batting scores faster and gets out less; better bowling concedes fewer
+  /// runs and takes more wickets. Ratings move with the multipliers.
+  Player adjusted({String? name, String? nation, double bat = 1, double bowl = 1}) => Player(
+    id,
+    name ?? this.name,
+    nation ?? this.nation,
+    rpb * bat,
+    opb / bat,
+    crpb / bowl,
+    wpb * bowl,
+    (batRating * bat).round().clamp(1, 99),
+    bowlRating == 0 ? 0 : (bowlRating * bowl).round().clamp(1, 99),
+    fictional,
+    caps: caps,
+  );
+
+  /// Stats as a list, so a saved match can rebuild exactly the players it was played with.
+  List<Object> toList() => [id, name, nation, rpb, opb, crpb, wpb, batRating, bowlRating, fictional, caps];
+  factory Player.fromList(List l) => Player(
+    l[0] as String,
+    l[1] as String,
+    l[2] as String,
+    (l[3] as num).toDouble(),
+    (l[4] as num).toDouble(),
+    (l[5] as num).toDouble(),
+    (l[6] as num).toDouble(),
+    l[7] as int,
+    l[8] as int,
+    l[9] as bool,
+    caps: l.length > 10 ? l[10] as int : 0,
+  );
 
   bool get bowls => bowlRating > 0;
   double batValue(double wicketCost) => rpb - wicketCost * opb;
@@ -99,8 +180,12 @@ Squads loadSquads(String format, Map<String, dynamic> pack) {
   final block = pack['formats'][format] as Map<String, dynamic>;
   final s = block['summary'] as Map<String, dynamic>;
   final opb = 1 / _d(s['mean_balls_per_dismissal']);
-  final means = Means(_d(s['mean_runs_per_ball']), opb, _d(s['mean_econ']) / 6,
-      s['mean_wickets_per_ball'] != null ? _d(s['mean_wickets_per_ball']) : opb * 0.96);
+  final means = Means(
+    _d(s['mean_runs_per_ball']),
+    opb,
+    _d(s['mean_econ']) / 6,
+    s['mean_wickets_per_ball'] != null ? _d(s['mean_wickets_per_ball']) : opb * 0.96,
+  );
   final squads = <String, List<Player>>{};
   final seen = <String>{};
   final rows = List<Map<String, dynamic>>.from(block['players'] as List);
@@ -133,8 +218,21 @@ Squads loadSquads(String format, Map<String, dynamic> pack) {
       wpb = means.wpb * 0.5;
       br = 0;
     }
-    squad.add(Player(r['id'] as String, r['name'] as String, nation, rpb, opbP, crpb, wpb,
-        (r['bat_rating'] as num?)?.toInt() ?? 40, br, r['fictional'] == true));
+    squad.add(
+      Player(
+        r['id'] as String,
+        r['name'] as String,
+        nation,
+        rpb,
+        opbP,
+        crpb,
+        wpb,
+        (r['bat_rating'] as num?)?.toInt() ?? 40,
+        br,
+        r['fictional'] == true,
+        caps: (r['matches'] as num?)?.toInt() ?? 0,
+      ),
+    );
   }
   // fringe players: short squads borrow active players from other formats with default numbers
   for (final other in (pack['formats'] as Map<String, dynamic>).keys) {
@@ -147,11 +245,21 @@ Squads loadSquads(String format, Map<String, dynamic> pack) {
       seen.add(r['id'] as String);
       final bats = r['bat_sr'] != null && ((r['bat_rating'] as num?) ?? 0) >= 55;
       final bowls = r['bowl_econ'] != null;
-      squad.add(Player(
-          r['id'] as String, r['name'] as String, r['nation'] as String,
-          means.rpb * (bats ? 0.92 : 0.7), means.opb * (bats ? 1.15 : 2.2),
-          means.crpb * (bowls ? 1.08 : 1.25), means.wpb * (bowls ? 0.85 : 0.5),
-          bats ? 50 : 40, bowls ? 50 : 0, r['fictional'] == true));
+      squad.add(
+        Player(
+          r['id'] as String,
+          r['name'] as String,
+          r['nation'] as String,
+          means.rpb * (bats ? 0.92 : 0.7),
+          means.opb * (bats ? 1.15 : 2.2),
+          means.crpb * (bowls ? 1.08 : 1.25),
+          means.wpb * (bowls ? 0.85 : 0.5),
+          bats ? 50 : 40,
+          bowls ? 50 : 0,
+          r['fictional'] == true,
+          caps: (r['matches'] as num?)?.toInt() ?? 0,
+        ),
+      );
     }
   }
   return Squads(squads, means);
