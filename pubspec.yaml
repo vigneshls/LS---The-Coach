@@ -1,7 +1,7 @@
 name: cricket_coach
 description: "Cricket coach game: coach a national side over by over (LS the coach)."
 publish_to: 'none'
-version: 0.5.0+5
+version: 0.5.1+6
 
 environment:
   sdk: ^3.14.3

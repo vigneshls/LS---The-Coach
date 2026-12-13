@@ -112,13 +112,23 @@ class Match {
   /// Reviews a team has left in an innings.
   int reviewsLeft(Innings inn, String team) => (rules.isTest ? 3 : 2) - (inn.reviewsLost[team] ?? 0);
 
-  Match(String format, this.teamA, List<Player> xiA, this.teamB, List<Player> xiB, this.model,
-      {int seed = 0, Coach? coachA, Coach? coachB, Set<String>? manual, this.drs = false})
-      : rules = formats[format]!,
-        teams = {teamA: xiA, teamB: xiB},
-        coaches = {teamA: coachA ?? const AiCoach(), teamB: coachB ?? const AiCoach()},
-        rng = math.Random(seed),
-        manual = manual ?? const {} {
+  Match(
+    String format,
+    this.teamA,
+    List<Player> xiA,
+    this.teamB,
+    List<Player> xiB,
+    this.model, {
+    int seed = 0,
+    Coach? coachA,
+    Coach? coachB,
+    Set<String>? manual,
+    this.drs = false,
+  }) : rules = formats[format]!,
+       teams = {teamA: xiA, teamB: xiB},
+       coaches = {teamA: coachA ?? const AiCoach(), teamB: coachB ?? const AiCoach()},
+       rng = math.Random(seed),
+       manual = manual ?? const {} {
     // pitch and conditions: one draw per match (flat pitches score more, lose fewer wickets)
     final spread = model.pitchSpread;
     final z = _gauss();
@@ -155,7 +165,8 @@ class Match {
   /// Day of a Test (1 to 5) and overs bowled that day.
   /// Lost overs are spread over the days, so a rain-hit Test still ends on day 5.
   int get day => rules.oversPerDay == 0 ? 1 : math.min(5, _clockOvers ~/ rules.oversPerDay + 1);
-  int get dayOvers => rules.oversPerDay == 0 ? 0 : math.min(rules.oversPerDay, _clockOvers - (day - 1) * rules.oversPerDay);
+  int get dayOvers =>
+      rules.oversPerDay == 0 ? 0 : math.min(rules.oversPerDay, _clockOvers - (day - 1) * rules.oversPerDay);
   int get _clockOvers => scheduledOvers == 0 ? 0 : (matchBalls ~/ 6) * rules.matchOvers ~/ scheduledOvers;
 
   /// Lead of the side that batted first after two Test innings (used for the follow-on).
@@ -258,7 +269,10 @@ class Match {
       inn.striker = inn.nonStriker;
       inn.nonStriker = t;
     }
-    if (rules.isTest && !inningsOver(inn) && !manual.contains(inn.batting) && inn.number < 4 &&
+    if (rules.isTest &&
+        !inningsOver(inn) &&
+        !manual.contains(inn.batting) &&
+        inn.number < 4 &&
         coaches[inn.batting]!.declares(this, inn)) {
       inn.declared = true;
     }
@@ -364,8 +378,16 @@ class Match {
       return ev; // a free hit carries over a wide
     }
     final noBall = u < ex.widePerBall + ex.noballPerBall;
-    final probs = model.probabilities(ph, batter, bowler, aggression, call.field, freeHit || noBall,
-        (pitchRuns, pitchWickets), (inn.number, inn.wickets));
+    final probs = model.probabilities(
+      ph,
+      batter,
+      bowler,
+      aggression,
+      call.field,
+      freeHit || noBall,
+      (pitchRuns, pitchWickets),
+      (inn.number, inn.wickets),
+    );
     var outcome = _draw(probs);
     inn.freeHit = false;
     if (noBall) {
@@ -410,7 +432,12 @@ class Match {
         inn.nonStriker = t;
       }
       ev.text = _describe(bowler, batter, ev);
-      if (drs && runs == 0 && !noBall && !freeHit && ev.extraType.isEmpty && rng.nextDouble() < 0.025) {
+      if (drs &&
+          runs == 0 &&
+          !noBall &&
+          !freeHit &&
+          ev.extraType.isEmpty &&
+          rng.nextDouble() < (rules.isTest ? 0.012 : 0.025)) {
         return _appeal(inn, ev, rng.nextDouble() < 0.7 ? 'lbw' : 'caught behind', false, bowler, batter);
       }
     }
@@ -419,9 +446,11 @@ class Match {
   }
 
   /// An appeal on a ball already counted as a dot: the umpire decides, then maybe a review.
+  /// Tests have about 400 dot balls an innings, so appeals there are rarer and wrong outs fewer,
+  /// which keeps DRS from lowering Test scores (calibrated over 600 Tests).
   BallEvent _appeal(Innings inn, BallEvent ev, String kind, bool trulyOut, Player bowler, Player batter) {
     final u1 = rng.nextDouble(), u2 = rng.nextDouble(), u3 = rng.nextDouble(), u4 = rng.nextDouble();
-    final umpireOut = trulyOut ? u1 >= (kind == 'lbw' ? 0.12 : 0.10) : u1 < 0.25;
+    final umpireOut = trulyOut ? u1 >= (kind == 'lbw' ? 0.12 : 0.10) : u1 < (rules.isTest ? 0.15 : 0.25);
     final wrong = umpireOut != trulyOut;
     final r = Review(
       kind,
@@ -526,14 +555,18 @@ class Match {
       for (final p in inn.order) {
         if (inn.batterBalls.containsKey(p.id) || inn.out.contains(p.id)) {
           final flag = inn.out.contains(p.id) ? ' ' : '*';
-          b.writeln('  ${p.name.padRight(22)} ${(inn.batterRuns[p.id] ?? 0).toString().padLeft(4)}$flag '
-              '(${inn.batterBalls[p.id] ?? 0})');
+          b.writeln(
+            '  ${p.name.padRight(22)} ${(inn.batterRuns[p.id] ?? 0).toString().padLeft(4)}$flag '
+            '(${inn.batterBalls[p.id] ?? 0})',
+          );
         }
       }
       for (final p in teams[inn.bowling]!) {
         if (inn.bowlerOvers.containsKey(p.id)) {
-          b.writeln('  bowl ${p.name.padRight(17)} ${inn.bowlerOvers[p.id]}-${inn.bowlerRuns[p.id] ?? 0}-'
-              '${inn.bowlerWkts[p.id] ?? 0}');
+          b.writeln(
+            '  bowl ${p.name.padRight(17)} ${inn.bowlerOvers[p.id]}-${inn.bowlerRuns[p.id] ?? 0}-'
+            '${inn.bowlerWkts[p.id] ?? 0}',
+          );
         }
       }
     }
