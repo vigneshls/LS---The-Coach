@@ -2,8 +2,9 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Sounds the match view plays. All are original: bat, stumps and the cheers were synthesized by
-/// tools/make_sfx.py; bounce, pad, catch and the crowd loop by the Windows build's make_sounds.py.
+/// Sounds the match view plays. All are original: bat, bounce, pad, catch and stumps are synthesized by
+/// tools/make_match_sfx.py for phone speakers; the cheers by tools/make_sfx.py and the crowd loop by the
+/// Windows build's make_sounds.py.
 enum Cue { bat, stumps, cheer, bigCheer, bounce, pad, catchBall }
 
 /// Sound groups each with its own on/off switch. There are no voices in the game, so Players is the
@@ -111,7 +112,8 @@ class AudioSfx with WidgetsBindingObserver implements Sfx {
     Cue.catchBall: 'sfx/catch.wav',
   };
   static const crowdFile = 'sfx/crowd.ogg';
-  static const _volume = {Cue.bounce: 0.7, Cue.pad: 0.9, Cue.catchBall: 0.9};
+  // the cheers sit under the bat, ball and catch sounds so those stay clear
+  static const _volume = {Cue.bounce: 0.85, Cue.cheer: 0.55, Cue.bigCheer: 0.6};
   static const _crowdVolume = 0.07; // 20% of the 0.6.1 level (0.35), as Vignesh asked
 
   /// Sounds mix with each other and never stop music in other apps.

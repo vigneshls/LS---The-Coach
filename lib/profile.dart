@@ -29,6 +29,11 @@ class Profile {
   final Map<String, (int, int)> kits = {};
   bool tutorialDone = false;
 
+  /// Your last Playing XI for each team and format ('T20I|India'): player ids in batting order.
+  final Map<String, List<String>> lastXi = {};
+
+  static String xiKey(String format, String team) => '$format|$team';
+
   static const key = 'profile';
 
   /// Applies your edits, then development, to a player from the pack.
@@ -52,6 +57,7 @@ class Profile {
       for (final e in kits.entries) e.key: [e.value.$1, e.value.$2],
     },
     't': tutorialDone,
+    'x': lastXi,
   };
 
   static Profile fromJson(Map<String, dynamic> j) {
@@ -63,6 +69,7 @@ class Profile {
     (j['e'] as Map? ?? const {}).forEach(
       (k, v) => p.edits[k as String] = PlayerEdit.fromJson((v as Map).cast<String, dynamic>()),
     );
+    (j['x'] as Map? ?? const {}).forEach((k, v) => p.lastXi[k as String] = (v as List).cast<String>());
     (j['k'] as Map? ?? const {}).forEach((k, v) {
       final l = v as List;
       p.kits[k as String] = (l[0] as int, l[1] as int);

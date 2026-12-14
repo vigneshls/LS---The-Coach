@@ -4,6 +4,7 @@ import 'package:cricket_engine/cricket_engine.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game_speed.dart';
 import '../match_controller.dart';
 import '../session.dart';
 import '../sfx.dart';
@@ -230,6 +231,15 @@ class _TopStrip extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+        ),
+        ValueListenableBuilder<int>(
+          valueListenable: GameSpeed.value,
+          builder: (_, speed, _) => _RoundIcon(
+            key: const Key('speed_toggle'),
+            icon: Icons.speed_rounded,
+            label: GameSpeed.label(speed),
+            onTap: GameSpeed.next,
           ),
         ),
         _RoundIcon(

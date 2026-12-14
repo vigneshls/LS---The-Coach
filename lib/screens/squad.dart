@@ -60,7 +60,7 @@ class _SquadScreenState extends State<SquadScreen> {
   void initState() {
     super.initState();
     squad = s.squadFor(widget.format, widget.you);
-    xi = pickXi(s.availableFor(widget.format, widget.you), formats[widget.format]!.wicketCost);
+    xi = s.startingXi(widget.format, widget.you);
     final saved = s.data.profile.captainOf(widget.you);
     captain = xi.any((p) => p.id == saved) ? saved! : defaultCaptain(xi).id;
   }

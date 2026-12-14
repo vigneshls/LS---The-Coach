@@ -4,6 +4,7 @@ import 'package:cricket_engine/cricket_engine.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../game_speed.dart';
 import '../sfx.dart';
 import 'broadcast_painter.dart';
 import 'field_painter.dart';
@@ -79,6 +80,17 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _plans = _plan(widget.events);
+    GameSpeed.value.addListener(_speedChanged);
+  }
+
+  /// Real time of the over at the chosen speed: the scene's own clock is unchanged.
+  Duration get _overDuration => Duration(milliseconds: (_seconds * 1000 / GameSpeed.value.value).round());
+
+  /// A new speed takes effect at once, from where the over has got to.
+  void _speedChanged() {
+    if (_plans.isEmpty) return;
+    _over.duration = _overDuration;
+    if (_over.isAnimating) _over.forward(from: _over.value);
   }
 
   List<BallPlan> _plan(List<BallEvent> events) => [
@@ -122,7 +134,9 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
     if (b.shot == Shot.caught) (labelStart - 0.05, Cue.catchBall),
     if (b.shot == Shot.runOut) (labelStart - 0.15, Cue.stumps),
     if (b.shot == Shot.four) (labelStart - 0.1, Cue.cheer),
-    if (b.shot == Shot.six || b.wicket) (labelStart, Cue.bigCheer),
+    // a wicket's roar comes just after the catch or the stumps, so that sound is heard first
+    if (b.shot == Shot.six) (labelStart, Cue.bigCheer),
+    if (b.wicket) (labelStart + 0.2, Cue.bigCheer),
   ];
 
   /// Set when the coach skips to the end of the over, so the skipped balls stay quiet.
@@ -148,7 +162,7 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
 
   void _play() {
     if (_plans.isEmpty) return;
-    _over.duration = Duration(milliseconds: (_seconds * 1000).round());
+    _over.duration = _overDuration;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
       _skipped = true;
       _over.value = 1;
@@ -187,6 +201,7 @@ class _GroundViewState extends State<GroundView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    GameSpeed.value.removeListener(_speedChanged);
     _over.dispose();
     _glide.dispose();
     super.dispose();

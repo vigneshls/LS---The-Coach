@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'game_data.dart';
 import 'match_controller.dart';
+import 'profile.dart';
 
 /// What you are playing now: a quick match, or a series or tournament with maybe a match under way.
 /// The whole of it saves as one JSON document (see [toJson]).
@@ -111,6 +112,32 @@ class GameSession {
     return fit.where((p) => p.bowls).length >= 5 && fit.length >= 11 ? fit : all;
   }
 
+  /// The XI the pick screen opens with: your last XI for this team and format, in the same batting
+  /// order, with anyone injured or no longer in the squad swapped for the best fit from the rest
+  /// (a bowler for a bowler). The computer's best XI when you have not picked one yet.
+  List<Player> startingXi(String format, String team) {
+    final avail = availableFor(format, team);
+    final best = pickXi(avail, formats[format]!.wicketCost);
+    final kept = data.profile.lastXi[Profile.xiKey(format, team)];
+    if (kept == null || kept.length != 11) return best;
+    final byId = {for (final p in avail) p.id: p};
+    final everyone = {for (final p in data.squads(format).byNation[team] ?? const <Player>[]) p.id: p};
+    for (final p in squadFor(format, team)) {
+      everyone[p.id] = p;
+    }
+    final xi = <Player?>[for (final id in kept) byId[id]];
+    final spare = [...best, ...avail].where((p) => !xi.contains(p)).toSet().toList();
+    for (var i = 0; i < xi.length; i++) {
+      if (xi[i] != null || spare.isEmpty) continue;
+      final gone = everyone[kept[i]];
+      final fit = spare.firstWhere((p) => gone == null || p.bowls == gone.bowls, orElse: () => spare.first);
+      xi[i] = fit;
+      spare.remove(fit);
+    }
+    final picked = xi.whereType<Player>().toList();
+    return validateXi(picked, squadFor(format, team)) == null ? picked : best;
+  }
+
   /// Builds a computer-v-computer match for the fixtures you are not in.
   Match makeMatch(String format, String a, String b, int seed) {
     final w = formats[format]!.wicketCost;
@@ -194,6 +221,9 @@ class GameSession {
     int? seed,
     String? captainId,
   }) {
+    // the next match's pick screen opens with this XI
+    data.profile.lastXi[Profile.xiKey(format, you)] = [for (final p in xi) p.id];
+    data.profile.save();
     final their = pickXi(availableFor(format, opponent), formats[format]!.wicketCost);
     final f = fixture;
     final setup = setupFor(you, xi, opponent, their, captainId);

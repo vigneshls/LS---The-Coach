@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'game_data.dart';
+import 'game_speed.dart';
 import 'screens/home.dart';
 import 'sfx.dart';
 import 'view/depth.dart';
@@ -9,6 +10,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized(); // audio needs Flutter ready before the first player
   Sfx.instance = AudioSfx();
   Sfx.loadMuted();
+  GameSpeed.load();
   runApp(const CoachApp());
 }
 
